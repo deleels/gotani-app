@@ -4,8 +4,9 @@
 
 [English](#english) · [Bahasa Indonesia](#bahasa-indonesia)
 
-To run the app on your own computer, see **[RUN_LOCALLY.md](RUN_LOCALLY.md)**.
-Untuk menjalankan aplikasi di komputer sendiri, lihat **[RUN_LOCALLY.md](RUN_LOCALLY.md)**.
+**Try it in one click (Windows):** download `gotani-<version>-windows.zip` from [Releases](../../releases), unzip it, double-click `Start-GoTani.bat`. Nothing to install. Other systems and manual steps: **[RUN_LOCALLY.md](RUN_LOCALLY.md)**.
+
+**Coba dengan satu klik (Windows):** unduh `gotani-<versi>-windows.zip` dari [Releases](../../releases), ekstrak, klik dua kali `Start-GoTani.bat`. Tidak perlu memasang apa pun. Sistem lain dan langkah manual: **[RUN_LOCALLY.md](RUN_LOCALLY.md)**.
 
 ---
 
@@ -53,6 +54,8 @@ GoTani is a web application, built with Python and Django for an engineering pro
 Business rules live in each app's `services.py`; views stay thin.
 
 ### Quick start
+
+With Python 3.12+ installed, double-click `Start-GoTani.bat` (Windows) or run `./start.sh` (macOS / Linux): it installs everything, asks for demo data or a clean start, and opens the browser. Or by hand:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -126,6 +129,8 @@ GoTani adalah aplikasi web berbasis Python dan Django, dibuat untuk tugas mata k
 Aturan bisnis ada di `services.py` setiap app; view dibuat tipis.
 
 ### Mulai cepat
+
+Dengan Python 3.12+ terpasang, klik dua kali `Start-GoTani.bat` (Windows) atau jalankan `./start.sh` (macOS / Linux): semua dipasang otomatis, lalu diminta memilih data demo atau mulai bersih, dan browser terbuka. Atau secara manual:
 
 ```powershell
 py -3.12 -m venv .venv

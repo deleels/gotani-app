@@ -6,18 +6,32 @@
 
 ## English
 
+### Fastest way
+
+| You have | Do this |
+|---|---|
+| Windows, no Python | Download `gotani-<version>-windows.zip` from the GitHub **Releases** page, unzip it anywhere, open the folder and double-click **`Start-GoTani.bat`**. It brings its own Python; nothing is installed on the computer. |
+| Windows with Python 3.12+ | Double-click **`Start-GoTani.bat`** in the project folder. |
+| macOS / Linux with Python 3.12+ | In a terminal inside the project folder: `./start.sh` |
+
+The first run asks: **1** = demo data (press Enter), **2** = clean start with your own owner account. It then opens http://127.0.0.1:8000 and prints the demo sign-in (`owner` / `gotani-demo-2026`). Keep the black window open while using the app; close it to stop. Next time, double-click again: your data is kept. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the script is plain text you can read).
+
+The rest of this guide does the same steps by hand.
+
+### Manual steps
+
 These steps run GoTani on one computer with SQLite. No database server, Node.js or internet account is needed. An internet connection is needed once to install the Python packages, and later only for the map tiles and the weather.
 
-### 1. Requirements
+#### 1. Requirements
 
 - **Python 3.12 or newer.** Check with `python --version` (Windows: `py --version`). Download from https://www.python.org/downloads/ and, on Windows, tick **"Add python.exe to PATH"** during install.
 - About 300 MB of free disk space for the packages.
 
-### 2. Get the project
+#### 2. Get the project
 
 Unzip the submitted archive (or `git clone` the repository) and open a terminal **inside the project folder**, the folder that contains `manage.py`.
 
-### 3. Create a virtual environment and install packages
+#### 3. Create a virtual environment and install packages
 
 Windows (PowerShell):
 
@@ -41,13 +55,13 @@ If PowerShell refuses to run `activate` ("running scripts is disabled"), run thi
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 
-### 4. Create the settings file
+#### 4. Create the settings file
 
 Windows: `copy .env.example .env` · macOS / Linux: `cp .env.example .env`
 
 The defaults are fine for local use: debug on, SQLite database (`db.sqlite3`, created automatically), demo password `gotani-demo-2026`. Do not set `DATABASE_URL` unless you want PostgreSQL.
 
-### 5. Create the database
+#### 5. Create the database
 
 ```powershell
 python manage.py migrate
@@ -78,7 +92,7 @@ Optional check that every stock lot matches its ledger:
 python manage.py check_mass_balance
 ```
 
-### 6. Start the server
+#### 6. Start the server
 
 ```powershell
 python manage.py runserver
@@ -86,7 +100,7 @@ python manage.py runserver
 
 Open **http://127.0.0.1:8000** in a browser. Stop the server with `Ctrl+C`.
 
-### 7. Sign in
+#### 7. Sign in
 
 **Clean start (A):** sign in with the account from `createsuperuser`. Then:
 
@@ -109,7 +123,7 @@ Suggested demo tour as `owner`: Ringkasan (home) → Lingkungan & Siklus → ope
 
 The Django admin is at http://127.0.0.1:8000/admin/ (an owner sees its farm's records; a `createsuperuser` account sees everything).
 
-### 8. Run the tests (optional)
+#### 8. Run the tests (optional)
 
 ```powershell
 python manage.py test
@@ -138,18 +152,32 @@ The two concurrency tests need PostgreSQL and are reported as skipped on SQLite;
 
 ## Bahasa Indonesia
 
+### Cara tercepat
+
+| Anda punya | Lakukan |
+|---|---|
+| Windows, tanpa Python | Unduh `gotani-<versi>-windows.zip` dari halaman **Releases** GitHub, ekstrak di mana saja, buka foldernya lalu klik dua kali **`Start-GoTani.bat`**. Python sudah disertakan; tidak ada yang dipasang di komputer. |
+| Windows dengan Python 3.12+ | Klik dua kali **`Start-GoTani.bat`** di folder proyek. |
+| macOS / Linux dengan Python 3.12+ | Di terminal dalam folder proyek: `./start.sh` |
+
+Saat pertama dijalankan akan ditanya: **1** = data demo (tekan Enter), **2** = mulai bersih dengan akun pemilik sendiri. Lalu http://127.0.0.1:8000 terbuka dan info masuk demo ditampilkan (`owner` / `gotani-demo-2026`). Biarkan jendela hitam tetap terbuka selama memakai aplikasi; tutup untuk berhenti. Lain kali cukup klik dua kali lagi: data tetap tersimpan. Jika Windows menampilkan "Windows protected your PC", klik **More info → Run anyway** (skripnya berupa teks biasa yang bisa dibaca).
+
+Bagian selanjutnya melakukan langkah yang sama secara manual.
+
+### Langkah manual
+
 Langkah ini menjalankan GoTani di satu komputer dengan SQLite. Tidak perlu server database, Node.js, atau akun internet apa pun. Koneksi internet dibutuhkan sekali untuk memasang paket Python, dan setelahnya hanya untuk ubin peta dan cuaca.
 
-### 1. Kebutuhan
+#### 1. Kebutuhan
 
 - **Python 3.12 atau lebih baru.** Cek dengan `python --version` (Windows: `py --version`). Unduh dari https://www.python.org/downloads/ dan, di Windows, centang **"Add python.exe to PATH"** saat instalasi.
 - Ruang disk kosong sekitar 300 MB untuk paket.
 
-### 2. Ambil proyek
+#### 2. Ambil proyek
 
 Ekstrak arsip yang dikumpulkan (atau `git clone` repositorinya) lalu buka terminal **di dalam folder proyek**, yaitu folder yang berisi `manage.py`.
 
-### 3. Buat virtual environment dan pasang paket
+#### 3. Buat virtual environment dan pasang paket
 
 Windows (PowerShell):
 
@@ -173,13 +201,13 @@ Jika PowerShell menolak menjalankan `activate` ("running scripts is disabled"), 
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 
-### 4. Buat file pengaturan
+#### 4. Buat file pengaturan
 
 Windows: `copy .env.example .env` · macOS / Linux: `cp .env.example .env`
 
 Nilai bawaannya sudah cocok untuk pemakaian lokal: mode debug aktif, database SQLite (`db.sqlite3`, dibuat otomatis), sandi demo `gotani-demo-2026`. Jangan isi `DATABASE_URL` kecuali ingin memakai PostgreSQL.
 
-### 5. Buat database
+#### 5. Buat database
 
 ```powershell
 python manage.py migrate
@@ -210,7 +238,7 @@ Pemeriksaan opsional bahwa setiap lot stok cocok dengan buku besarnya:
 python manage.py check_mass_balance
 ```
 
-### 6. Jalankan server
+#### 6. Jalankan server
 
 ```powershell
 python manage.py runserver
@@ -218,7 +246,7 @@ python manage.py runserver
 
 Buka **http://127.0.0.1:8000** di browser. Hentikan server dengan `Ctrl+C`.
 
-### 7. Masuk
+#### 7. Masuk
 
 **Mulai bersih (A):** masuk dengan akun dari `createsuperuser`. Lalu:
 
@@ -241,7 +269,7 @@ Saran tur demo sebagai `owner`: Ringkasan → Lingkungan & Siklus → buka satu 
 
 Admin Django ada di http://127.0.0.1:8000/admin/ (pemilik melihat data kebunnya; akun `createsuperuser` melihat semuanya).
 
-### 8. Jalankan pengujian (opsional)
+#### 8. Jalankan pengujian (opsional)
 
 ```powershell
 python manage.py test
