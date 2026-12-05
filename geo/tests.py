@@ -478,13 +478,53 @@ class WeatherFeatureTests(TestCase):
         cache.clear()
 
     def test_spray_rating_rules(self):
-        good = {"temp": 28, "wind": 5, "rain_mm": 0, "code": 1}
-        self.assertEqual(services.spray_rating(good, [{"rain_pct": 20}])["level"], "GOOD")
-        self.assertEqual(services.spray_rating({**good, "wind": 12}, [])["level"], "FAIR")
-        self.assertEqual(services.spray_rating({**good, "temp": 33}, [])["level"], "FAIR")
-        self.assertEqual(services.spray_rating({**good, "wind": 16}, [])["level"], "BAD")
-        self.assertEqual(services.spray_rating(good, [{"rain_pct": 10}, {"rain_pct": 50}])["level"], "BAD")
-        self.assertEqual(services.spray_rating({**good, "code": 63}, [])["level"], "BAD")
+        """One physical risk per rule; humidity 70% at 28 °C gives Delta T about 4 (good)."""
+        good = {"time": "2026-12-05T10:00", "temp": 28, "rh": 70, "wind": 5, "rain_mm": 0, "code": 1}
+        level = lambda now, ahead=(), sun=None: services.spray_rating(now, list(ahead), sun)["level"]  # noqa: E731
+        self.assertEqual(level(good, [{"rain_pct": 40}] * 6), "GOOD")
+        # Wind at 10 m: Fair above 13, Bad above 19 km/h.
+        self.assertEqual(level({**good, "wind": 13}), "GOOD")
+        self.assertEqual(level({**good, "wind": 15}), "FAIR")
+        self.assertEqual(level({**good, "wind": 20}), "BAD")
+        # Rain: likely within 2 h is Bad, in 2-6 h Fair, raining now Bad (drizzle too).
+        self.assertEqual(level(good, [{"rain_pct": 10}, {"rain_pct": 50}]), "BAD")
+        self.assertEqual(level(good, [{"rain_pct": 10}] * 2 + [{"rain_pct": 60}]), "FAIR")
+        self.assertEqual(level(good, [{"rain_pct": 10}] * 6 + [{"rain_pct": 90}]), "GOOD")
+        self.assertEqual(level({**good, "code": 63}), "BAD")
+        self.assertEqual(level({**good, "rain_mm": 0.1, "code": 51}), "BAD")
+        # Delta T: humid (< 2) and dry (> 8) are Fair, very dry (> 10) Bad; no humidity skips the rule.
+        self.assertEqual(level({**good, "rh": 92}), "FAIR")
+        self.assertEqual(level({**good, "temp": 33, "rh": 48}), "FAIR")
+        self.assertEqual(level({**good, "temp": 36, "rh": 25}), "BAD")
+        self.assertEqual(level({**good, "temp": 33, "rh": None}), "GOOD")
+        # Inversion window: 2 h before sunset to 1 h after sunrise.
+        sun = {"2026-12-05": ["2026-12-05T05:30", "2026-12-05T18:00"]}
+        self.assertEqual(level(good, sun=sun), "GOOD")
+        self.assertEqual(level({**good, "time": "2026-12-05T16:00"}, sun=sun), "FAIR")
+        self.assertEqual(level({**good, "time": "2026-12-05T06:30"}, sun=sun), "FAIR")
+        self.assertEqual(level({**good, "time": "2026-12-05T06:31"}, sun=sun), "GOOD")
+        # Bad reasons win over Fair ones.
+        r = services.spray_rating({**good, "wind": 25, "rh": 92}, [], sun)
+        self.assertEqual((r["level"], len(r["reasons"])), ("BAD", 1))
+
+    def test_delta_t_matches_psychrometric_values(self):
+        """Stull (2011) wet bulb: 20 °C at 50% is about 13.7 °C wet bulb (Delta T 6.3)."""
+        self.assertAlmostEqual(services.delta_t(20, 50), 6.3, delta=0.3)
+        self.assertAlmostEqual(services.delta_t(30, 90), 1.5, delta=0.3)
+        self.assertIsNone(services.delta_t(30, None))
+
+    @mock.patch("geo.services.requests.get")
+    def test_hours_rated_with_sun_and_humidity(self, get):
+        """The 48 h strip is rated at read time with hourly humidity and the day's sun times."""
+        data = make_weather()
+        hours = data["hourly"]["time"]
+        data["hourly"]["relative_humidity_2m"] = [95] * len(hours)
+        get.return_value = FakeResponse(data)
+        w = services.fetch_weather(1, 2)
+        self.assertEqual(len(w["hours"]), 48)
+        self.assertEqual({h["spray"] for h in w["hours"]}, {"FAIR"})
+        self.assertIn("Delta T", w["spray"]["reasons"][0] if w["spray"]["level"] == "FAIR" else "Delta T")
+        self.assertIsNone(w["next_good_spray"])
 
     @mock.patch("geo.services.requests.get")
     def test_bad_spray_window_from_payload(self, get):

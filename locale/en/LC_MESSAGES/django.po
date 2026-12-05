@@ -3075,16 +3075,32 @@ msgid "angin %(wind)s km/j"
 msgstr "wind %(wind)s km/h"
 
 #: geo\services.py
-msgid "panas %(temp)s °C (semprot pagi/sore)"
-msgstr "hot %(temp)s °C (spray morning/evening)"
+msgid "kemungkinan inversi suhu, kabut semprot bisa melayang"
+msgstr "possible temperature inversion, spray mist can drift"
 
 #: geo\services.py
 msgid "peluang hujan %(pct)s%% dalam %(hours)s jam"
 msgstr "%(pct)s%% chance of rain within %(hours)s hours"
 
 #: geo\services.py
+msgid "peluang hujan %(pct)s%% dalam %(start)s sampai %(end)s jam, cek waktu kering di label"
+msgstr "%(pct)s%% chance of rain in %(start)s to %(end)s hours, check the drying time on the label"
+
+#: geo\services.py
 msgid "sedang hujan"
 msgstr "raining now"
+
+#: geo\services.py
+msgid "udara kering (Delta T %(dt)s), tetes cepat menguap"
+msgstr "dry air (Delta T %(dt)s), droplets evaporate fast"
+
+#: geo\services.py
+msgid "udara lembap (Delta T %(dt)s), tetes lambat kering"
+msgstr "humid air (Delta T %(dt)s), droplets dry slowly"
+
+#: geo\services.py
+msgid "udara sangat kering (Delta T %(dt)s), tetes cepat menguap"
+msgstr "very dry air (Delta T %(dt)s), droplets evaporate fast"
 
 #: geo\views.py
 msgid "Data JSON tidak valid."
@@ -6699,8 +6715,8 @@ msgid "Tidak dapat memuat data satelit ·"
 msgstr "Couldn't load satellite data ·"
 
 #: templates\geo\_spray_hint.html
-msgid "Angin tenang dan tidak ada hujan dalam 4 jam."
-msgstr "Calm wind and no rain within 4 hours."
+msgid "Angin tenang, udara pas, dan tidak ada hujan dalam 6 jam."
+msgstr "Calm wind, good air and no rain within 6 hours."
 
 #: templates\geo\_spray_hint.html
 msgid "Saran saja; laporan tetap bisa disimpan."
@@ -6751,8 +6767,8 @@ msgid "Tidak dapat memuat cuaca ·"
 msgstr "Couldn't load the weather ·"
 
 #: templates\geo\_weather_widget.html
-msgid "angin tenang, tidak ada hujan dalam 4 jam"
-msgstr "calm wind, no rain within 4 hours"
+msgid "angin tenang, udara pas, tidak ada hujan dalam 6 jam"
+msgstr "calm wind, good air, no rain within 6 hours"
 
 #: templates\geo\map.html
 msgid "%(n)s titik"
@@ -8895,6 +8911,9 @@ msgstr "Turn on only if the farm is VAT-registered (PKP) and must charge VAT."
 msgid "Akun Anda memakai kata sandi sementara. Ganti dulu sebelum melanjutkan."
 msgstr "Your account uses a temporary password. Change it before you continue."
 
+msgid "Angin tenang dan tidak ada hujan dalam 4 jam."
+msgstr "Calm wind and no rain within 4 hours."
+
 msgid "Aset Kebun"
 msgstr "Farm assets"
 
@@ -9594,6 +9613,9 @@ msgstr "Required for the tax-withheld method (income tax withheld by the custome
 msgid "Waktu pengakuan omzet invoice (tanggal terbit atau tanggal dibayar) dan status wajib pajak Anda sebaiknya dikonfirmasi ke konsultan pajak."
 msgstr "When invoice revenue is recognised (issue date or payment date) and your taxpayer status should be confirmed with a tax adviser."
 
+msgid "angin tenang, tidak ada hujan dalam 4 jam"
+msgstr "calm wind, no rain within 4 hours"
+
 msgid "berbeda nyata"
 msgstr "significant"
 
@@ -9620,6 +9642,9 @@ msgstr "withholds tax"
 
 msgid "pajak"
 msgstr "tax"
+
+msgid "panas %(temp)s °C (semprot pagi/sore)"
+msgstr "hot %(temp)s °C (spray morning/evening)"
 
 msgid "pembatalan pembayaran"
 msgstr "payment void"

@@ -14,7 +14,7 @@
       </div>
       <div x-show="w.spray" class="gt-callout" :class="sprayClass(w.spray.level)">
         <div><span class="gt-callout__title" x-text="'{% jt "Semprot:" %} ' + w.spray.label"></span>
-          <span class="gt-callout__body" x-text="w.spray.reasons.length ? w.spray.reasons.join(', ') : '{% jt "angin tenang, tidak ada hujan dalam 4 jam" %}'"></span>
+          <span class="gt-callout__body" x-text="w.spray.reasons.length ? w.spray.reasons.join(', ') : '{% jt "angin tenang, udara pas, tidak ada hujan dalam 6 jam" %}'"></span>
           <span x-show="w.spray.level !== 'GOOD'" class="gt-callout__body app-weather__next" x-text="w.next_good_spray ? '{% jt "Waktu baik berikutnya:" %} ' + fmtHour(w.next_good_spray) : '{% jt "Belum ada waktu baik dalam 48 jam." %}'"></span></div>
       </div>
       <div x-show="w.rain_warning" class="gt-callout gt-callout--warning">{% icon "alert" 18 %}<span class="gt-callout__title app-weather__warn" x-text="w.rain_warning"></span></div>

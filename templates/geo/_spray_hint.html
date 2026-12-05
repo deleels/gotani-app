@@ -6,7 +6,7 @@
   {% icon "info" 18 %}
   <div>
     <span class="gt-callout__title" x-text="s ? '{% jt "Waktu semprot saat ini:" %} ' + s.label : ''"></span>
-    <span class="gt-callout__body app-block" x-text="s && s.reasons.length ? s.reasons.join(', ') : '{% jt "Angin tenang dan tidak ada hujan dalam 4 jam." %}'"></span>
+    <span class="gt-callout__body app-block" x-text="s && s.reasons.length ? s.reasons.join(', ') : '{% jt "Angin tenang, udara pas, dan tidak ada hujan dalam 6 jam." %}'"></span>
     <span class="gt-callout__body app-block" x-show="s && s.level !== 'GOOD' && next" x-text="next ? '{% jt "Waktu baik berikutnya:" %} ' + new Date(next).toLocaleString(window.GT_LOCALE, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''"></span>
   </div>
   {% info_tip _("Saran saja; laporan tetap bisa disimpan.") %}

@@ -35,4 +35,12 @@ TR = {
     "Hapus kunci Agromonitoring?": "Remove the Agromonitoring key?",
     "Data satelit berhenti tampil sampai kunci dipasang lagi.": "Satellite data stops showing until a key is added again.",
     "Hapus kunci": "Remove key",
+    # Spray window
+    "peluang hujan %(pct)s%% dalam %(start)s sampai %(end)s jam, cek waktu kering di label": "%(pct)s%% chance of rain in %(start)s to %(end)s hours, check the drying time on the label",
+    "udara sangat kering (Delta T %(dt)s), tetes cepat menguap": "very dry air (Delta T %(dt)s), droplets evaporate fast",
+    "udara kering (Delta T %(dt)s), tetes cepat menguap": "dry air (Delta T %(dt)s), droplets evaporate fast",
+    "udara lembap (Delta T %(dt)s), tetes lambat kering": "humid air (Delta T %(dt)s), droplets dry slowly",
+    "kemungkinan inversi suhu, kabut semprot bisa melayang": "possible temperature inversion, spray mist can drift",
+    "angin tenang, udara pas, tidak ada hujan dalam 6 jam": "calm wind, good air, no rain within 6 hours",
+    "Angin tenang, udara pas, dan tidak ada hujan dalam 6 jam.": "Calm wind, good air and no rain within 6 hours.",
 }

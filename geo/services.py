@@ -224,43 +224,93 @@ def _id_date(iso: str) -> str:
         return iso
 
 
-# Spray window: advice only, never blocks a pesticide report.
-SPRAY_BAD_WIND = 15  # km/h
-SPRAY_FAIR_WIND = 10
-SPRAY_BAD_RAIN_PCT = 50  # within the next SPRAY_LOOKAHEAD_H hours
-SPRAY_HOT_C = 32
-SPRAY_LOOKAHEAD_H = 4
+# Spray window: advice only, never blocks a pesticide report. Each rule is one physical risk with its
+# source, noted next to its threshold below.
+SPRAY_RAIN_PCT = 50  # "rain likely": more likely than not (a decision rule, not a finding)
+SPRAY_RAIN_BAD_H = 2  # Politani Kupang: no rain 1-2 h after spraying
+SPRAY_RAIN_FAIR_H = 6  # rain 2-6 h after spraying still washes some off (MSU cotton study: rain within 16 h hurt)
+SPRAY_FAIR_WIND = 13  # km/h at 10 m; Politani Kupang crop-level table 6.5 / 9.6 km/h, x2 for height (GRDC 10.2)
+SPRAY_BAD_WIND = 19
+DELTA_T_LOW = 2  # GRDC 10.3 (Nufarm chart): spray at Delta T 2-8, caution below 2 or above 10
+DELTA_T_HIGH = 8
+DELTA_T_BAD = 10
+INVERSION_BEFORE_SUNSET_H = 2  # GRDC 10.8: inversions most nights, 1-2 h before sundown to about 1 h after sunrise
+INVERSION_AFTER_SUNRISE_H = 1
+SPRAY_LOOKAHEAD_H = SPRAY_RAIN_FAIR_H
 SPRAY_LABELS = {"GOOD": _l("Baik"), "FAIR": _l("Cukup"), "BAD": _l("Tidak direkomendasikan")}
 
 
-def spray_rating(now: dict, ahead: list) -> dict:
-    """GOOD / FAIR / BAD for spraying from the current hour and the next few hours.
+def delta_t(temp, rh):
+    """Dry-bulb minus wet-bulb temperature in °C; wet bulb by Stull (2011), J. Appl. Meteor. Climatol. 50, 2267-2269
+    (valid for 5-99% humidity, within about 0.3 °C). None when either input is missing."""
+    if temp is None or rh is None:
+        return None
+    t, rh = float(temp), min(max(float(rh), 5.0), 99.0)
+    wet = (t * math.atan(0.151977 * math.sqrt(rh + 8.313659)) + math.atan(t + rh) - math.atan(rh - 1.676331)
+           + 0.00391838 * rh ** 1.5 * math.atan(0.023101 * rh) - 4.686035)
+    return max(0.0, t - wet)
 
- Bad: wind > 15 km/h, rain chance ≥ 50% in the next 4 h, or raining now.
- Fair: temperature > 32 °C or wind 10–15 km/h. Otherwise good."""
-    reasons = []
+
+def _in_inversion_window(time_str, sun) -> bool:
+    """True from 2 h before sunset until 1 h after sunrise of the same date (local times from Open-Meteo)."""
+    if not time_str or not sun:
+        return False
+    times = sun.get(time_str[:10])
+    if not times:
+        return False
+    from datetime import datetime
+
+    t = datetime.fromisoformat(time_str[:16])
+    rise, set_ = datetime.fromisoformat(times[0][:16]), datetime.fromisoformat(times[1][:16])
+    return t <= rise + timedelta(hours=INVERSION_AFTER_SUNRISE_H) or t >= set_ - timedelta(hours=INVERSION_BEFORE_SUNSET_H)
+
+
+def spray_rating(now: dict, ahead: list, sun: dict | None = None) -> dict:
+    """GOOD / FAIR / BAD for spraying in the hour `now`, given the following hours and the day's sun times.
+
+ Bad: raining, rain likely within 2 h, wind > 19 km/h, or Delta T > 10.
+ Fair: rain likely in 2-6 h, wind 13-19 km/h, Delta T < 2 or > 8, or the night inversion window.
+ Missing humidity or sun times skip their rule rather than guess."""
+    from django.utils.formats import number_format
+
+    bad, fair = [], []
     wind = now.get("wind") or 0
-    raining = (now.get("rain_mm") or 0) > 0 or now.get("code") in RAIN_CODES
-    max_pct = max([h.get("rain_pct") or 0 for h in ahead] or [0])
-    if raining:
-        reasons.append(_("sedang hujan"))
+    dt = delta_t(now.get("temp"), now.get("rh"))
+    soon = max([h.get("rain_pct") or 0 for h in ahead[:SPRAY_RAIN_BAD_H]] or [0])
+    later = max([h.get("rain_pct") or 0 for h in ahead[SPRAY_RAIN_BAD_H:SPRAY_RAIN_FAIR_H]] or [0])
+    if (now.get("rain_mm") or 0) > 0 or now.get("code") in RAIN_CODES:
+        bad.append(_("sedang hujan"))
+    if soon >= SPRAY_RAIN_PCT:
+        bad.append(_("peluang hujan %(pct)s%% dalam %(hours)s jam") % {"pct": round(soon), "hours": SPRAY_RAIN_BAD_H})
+    elif later >= SPRAY_RAIN_PCT:
+        fair.append(_("peluang hujan %(pct)s%% dalam %(start)s sampai %(end)s jam, cek waktu kering di label")
+                    % {"pct": round(later), "start": SPRAY_RAIN_BAD_H, "end": SPRAY_RAIN_FAIR_H})
     if wind > SPRAY_BAD_WIND:
-        reasons.append(_("angin %(wind)s km/j") % {"wind": round(wind)})
-    if max_pct >= SPRAY_BAD_RAIN_PCT:
-        reasons.append(_("peluang hujan %(pct)s%% dalam %(hours)s jam") % {"pct": round(max_pct), "hours": SPRAY_LOOKAHEAD_H})
-    if reasons:
-        level = "BAD"
-    else:
-        if (now.get("temp") or 0) > SPRAY_HOT_C:
-            reasons.append(_("panas %(temp)s °C (semprot pagi/sore)") % {"temp": round(now['temp'])})
-        if SPRAY_FAIR_WIND <= wind <= SPRAY_BAD_WIND:
-            reasons.append(_("angin %(wind)s km/j") % {"wind": round(wind)})
-        level = "FAIR" if reasons else "GOOD"
-    return {"level": level, "label": SPRAY_LABELS[level], "reasons": reasons}
+        bad.append(_("angin %(wind)s km/j") % {"wind": round(wind)})
+    elif wind > SPRAY_FAIR_WIND:
+        fair.append(_("angin %(wind)s km/j") % {"wind": round(wind)})
+    if dt is not None:
+        shown = number_format(round(dt, 1), 1, use_l10n=True)
+        if dt > DELTA_T_BAD:
+            bad.append(_("udara sangat kering (Delta T %(dt)s), tetes cepat menguap") % {"dt": shown})
+        elif dt > DELTA_T_HIGH:
+            fair.append(_("udara kering (Delta T %(dt)s), tetes cepat menguap") % {"dt": shown})
+        elif dt < DELTA_T_LOW:
+            fair.append(_("udara lembap (Delta T %(dt)s), tetes lambat kering") % {"dt": shown})
+    if _in_inversion_window(now.get("time"), sun):
+        fair.append(_("kemungkinan inversi suhu, kabut semprot bisa melayang"))
+    level = "BAD" if bad else "FAIR" if fair else "GOOD"
+    return {"level": level, "label": SPRAY_LABELS[level], "reasons": bad or fair}
+
+
+def _rate_hours(hours, sun):
+    """Spray level per forecast hour, rated with the current rules at read time."""
+    return [{**row, "spray": spray_rating(row, hours[i + 1:i + 1 + SPRAY_LOOKAHEAD_H], sun)["level"]}
+            for i, row in enumerate(hours)]
 
 
 def _hours(data):
-    """Hourly rows from now on (48 h)."""
+    """Hourly rows from now on: 48 h shown plus the hours the last ones look ahead to for the spray rating."""
     h = data.get("hourly") or {}
     times = h.get("time") or []
     now_key = (data.get("current") or {}).get("time", "")[:13]
@@ -269,12 +319,11 @@ def _hours(data):
         values = h.get(name) or []
         return values[i] if i < len(values) else None
 
-    rows = [{"time": t, "temp": col("temperature_2m", i), "rain_pct": col("precipitation_probability", i),
+    rows = [{"time": t, "temp": col("temperature_2m", i), "rh": col("relative_humidity_2m", i),
+             "rain_pct": col("precipitation_probability", i),
              "rain_mm": col("precipitation", i) or 0, "wind": col("wind_speed_10m", i), "gust": col("wind_gusts_10m", i),
              "code": col("weather_code", i)} for i, t in enumerate(times) if t[:13] >= now_key]
-    for i, row in enumerate(rows):
-        row["spray"] = spray_rating(row, rows[i + 1:i + 1 + SPRAY_LOOKAHEAD_H])["level"]
-    return rows[:48]
+    return rows[:48 + SPRAY_LOOKAHEAD_H]
 
 
 def _parse_weather(data, today=None):
@@ -298,19 +347,20 @@ def _parse_weather(data, today=None):
             (history if day < today else days).append(row)
         rainy = [d for d in days[:3] if d["code"] in RAIN_CODES and ((d["rain_pct"] or 0) >= 70 or d["rain_mm"] >= 20)]
         current = {
-            "temp": cur["temperature_2m"], "humidity": cur.get("relative_humidity_2m"),
+            "time": cur.get("time"), "temp": cur["temperature_2m"], "humidity": cur.get("relative_humidity_2m"),
+            "rh": cur.get("relative_humidity_2m"),
             "wind": cur.get("wind_speed_10m"), "rain_mm": cur.get("precipitation"),
             "code": cur["weather_code"], "label": WEATHER_CODES.get(cur["weather_code"], "-"),
         }
         hours = _hours(data)
+        sun = {d: [rise, set_] for d, rise, set_ in zip(daily["time"], col("sunrise"), col("sunset")) if rise and set_}
         return {
             "current": current,
             "days": days,
             "hours": hours,
             "history": history[-30:],
             "rain_30d_mm": round(sum(d["rain_mm"] for d in history[-30:]), 1),
-            "spray": spray_rating(current, hours[1:1 + SPRAY_LOOKAHEAD_H]),
-            "next_good_spray": next((h["time"] for h in hours if h["spray"] == "GOOD"), None),
+            "sun": sun,
             "rain_warning": rain_warning(rainy[0]) if rainy else None,
         }
     except (KeyError, IndexError, TypeError):
@@ -346,7 +396,7 @@ def rain_warning(day) -> str:
 
 
 def _weather_key(lat, lon):
-    return f"weather2:{round(float(lat), 3)}:{round(float(lon), 3)}"
+    return f"weather3:{round(float(lat), 3)}:{round(float(lon), 3)}"
 
 
 def fetch_weather(lat, lon):
@@ -360,9 +410,9 @@ def fetch_weather(lat, lon):
         data = _get_json(OPEN_METEO_URL, {
             "latitude": lat, "longitude": lon, "timezone": "Asia/Jakarta", "forecast_days": 7, "past_days": 30,
             "current": "temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m",
-            "hourly": "temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m",
+            "hourly": "temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m",
             "daily": ("weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,"
-                      "precipitation_probability_max,et0_fao_evapotranspiration,wind_gusts_10m_max"),
+                      "precipitation_probability_max,et0_fao_evapotranspiration,wind_gusts_10m_max,sunrise,sunset"),
         })
         return _parse_weather(data) if data else None
 
@@ -378,8 +428,12 @@ def _localize_weather(w):
     w = dict(w)
     w["current"] = {**w["current"], "label": str(WEATHER_CODES.get(w["current"].get("code"), "-"))}
     w["days"] = [{**d, "label": str(WEATHER_CODES.get(d.get("code"), "-"))} for d in w["days"]]
-    spray = spray_rating(w["current"], w["hours"][1:1 + SPRAY_LOOKAHEAD_H])
+    sun = w.get("sun") or {}
+    rated = _rate_hours(w["hours"], sun)
+    w["hours"] = rated[:48]
+    spray = spray_rating(w["current"], rated[1:1 + SPRAY_LOOKAHEAD_H], sun)
     w["spray"] = {**spray, "label": str(spray["label"])}
+    w["next_good_spray"] = next((h["time"] for h in w["hours"] if h["spray"] == "GOOD"), None)
     rainy = [d for d in w["days"][:3] if d["code"] in RAIN_CODES and ((d["rain_pct"] or 0) >= 70 or d["rain_mm"] >= 20)]
     w["rain_warning"] = rain_warning(rainy[0]) if rainy else None
     return w
