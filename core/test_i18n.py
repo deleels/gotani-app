@@ -29,6 +29,18 @@ class CatalogTests(TestCase):
         bad = [k for k, v in entries.items() if v and sorted(re.findall(r"%\(\w+\)s", k)) != sorted(re.findall(r"%\(\w+\)s", v))]
         self.assertEqual(bad, [])
 
+    def test_template_tag_text_is_translated(self):
+        """A sentence passed to a template tag (caption="...") must be _("..."), or English shows Indonesian."""
+        import re
+        from pathlib import Path
+
+        from django.conf import settings
+
+        raw = re.compile(r"\{%[^%]*\b[a-z_]+=\"[A-Z][a-z]+ [^\"]*\"")
+        bad = [f"{p.name}: {m.group(0)}" for p in (Path(settings.BASE_DIR) / "templates").rglob("*.html")
+               for m in raw.finditer(p.read_text(encoding="utf-8"))]
+        self.assertEqual(bad, [], "Wrap the text in _(\"...\").")
+
 
 class LanguageSwitchTests(TestCase):
     def setUp(self):

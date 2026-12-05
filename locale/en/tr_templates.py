@@ -25,6 +25,7 @@ TR = {
     "Tidak dapat memuat notifikasi ·": "Couldn't load notifications ·",
     "Atur kolom": "Columns",
     "Belum ada": "None yet",
+    "Belum ada penjualan": "No sales yet",
     "Baris per halaman": "Rows per page",
     "Berikutnya": "Next",
     "Halaman": "Page",

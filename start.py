@@ -5,8 +5,10 @@
 First run: creates .venv and installs the packages (skipped in the portable Windows zip, which ships
 its own Python), creates .env and the database, and asks for demo data or a clean start.
 Every run: applies new migrations, starts the server and opens the browser. Stop with Ctrl+C.
+Forgotten password: Reset-Password.bat (or ./start.sh --reset-password) sets a new one.
 """
 
+import getpass
 import hashlib
 import os
 import shutil
@@ -101,6 +103,73 @@ def ask_start_mode():
     return "clean" if choice == "2" else "demo"
 
 
+def ask_password(User, user=None):
+    """Ask a new password twice; Django's password rules apply. Returns it, or None on empty input."""
+    from django.contrib.auth.password_validation import validate_password
+    from django.core.exceptions import ValidationError
+
+    while True:
+        first = getpass.getpass("  Sandi / Password (tidak tampil saat diketik / hidden while typing): ")
+        if not first:
+            return None
+        if getpass.getpass("  Ulangi / Repeat: ") != first:
+            say("Sandi tidak sama, coba lagi.", "Passwords differ, try again.")
+            continue
+        try:
+            validate_password(first, user or User(username=""))
+        except ValidationError as exc:
+            for msg in exc.messages:
+                say(msg)
+            continue
+        return first
+
+
+def create_owner(User):
+    """Clean start: the first account, an owner of the farm (no email: GoTani never sends any)."""
+    say("Buat akun pemilik.", "Create the owner account.")
+    while True:
+        try:
+            name = input("  Nama pengguna / Username [owner]: ").strip() or "owner"
+        except EOFError:
+            return
+        if User.objects.filter(username__iexact=name).exists():
+            say("Nama itu sudah dipakai.", "That name is taken.")
+            continue
+        break
+    password = ask_password(User)
+    if password:
+        User.objects.create_superuser(username=name, email="", password=password)
+        say(f"Akun {name} dibuat.", f"Account {name} created.")
+
+
+def reset_password(User):
+    """Forgotten password: anyone who can open this folder already holds the whole database."""
+    users = list(User.objects.filter(is_active=True).order_by("username"))
+    if not users:
+        say("Belum ada akun.", "No accounts yet.")
+        return
+    print()
+    say("Atur sandi baru untuk akun:", "Set a new password for an account:")
+    for u in users:
+        print(f"    - {u.username}" + (f"  ({u.get_full_name()})" if u.get_full_name() else ""))
+    try:
+        name = input("  Nama pengguna / Username: ").strip()
+    except EOFError:
+        return
+    user = next((u for u in users if u.username.lower() == name.lower()), None)
+    if not user:
+        say("Akun tidak ditemukan.", "No such account.")
+        return
+    password = ask_password(User, user)
+    if not password:
+        say("Tidak diubah.", "Not changed.")
+        return
+    user.set_password(password)
+    user.save(update_fields=["password"])
+    say(f"Sandi {user.username} diganti. Jalankan Start-GoTani.bat untuk masuk.",
+        f"Password of {user.username} changed. Run Start-GoTani.bat to sign in.")
+
+
 def main():
     os.chdir(ROOT)
     if not os.environ.get("GOTANI_STARTED"):
@@ -131,13 +200,15 @@ def main():
     call_command("createcachetable", verbosity=0)
 
     User = get_user_model()
+    if "--reset-password" in sys.argv:
+        reset_password(User)
+        return
     if not User.objects.exists():
         if ask_start_mode() == "demo":
             say("Mengisi data demo (sekitar satu menit)...", "Loading demo data (about a minute)...")
             call_command("seed_demo", only="ATP", verbosity=0)
         else:
-            say("Buat akun pemilik (email boleh kosong).", "Create the owner account (email may be blank).")
-            call_command("createsuperuser")
+            create_owner(User)
             if not User.objects.exists():
                 say("Belum ada akun. Jalankan lagi untuk memilih ulang.", "No account yet. Run again to choose again.")
 
@@ -145,7 +216,9 @@ def main():
     url = f"http://127.0.0.1:{port}/"
     print()
     say(f"GoTani berjalan di {url}", f"GoTani is running at {url}")
-    if User.objects.filter(username="owner").exists() and os.environ.get("DEMO_PASSWORD"):
+    from core.models import Farm
+
+    if Farm.all_farms.filter(code="ATP").exists() and os.environ.get("DEMO_PASSWORD"):
         say(f"Akun demo: owner / {os.environ['DEMO_PASSWORD']}  (juga manager, worker, cashier)",
             "demo accounts")
     say("Tutup jendela ini atau tekan Ctrl+C untuk berhenti.", "Close this window or press Ctrl+C to stop.")

@@ -14,7 +14,7 @@
 | Windows with Python 3.12+ | Double-click **`Start-GoTani.bat`** in the project folder. |
 | macOS / Linux with Python 3.12+ | In a terminal inside the project folder: `./start.sh` |
 
-The first run asks: **1** = demo data (press Enter), **2** = clean start with your own owner account. It then opens http://127.0.0.1:8000 and prints the demo sign-in (`owner` / `gotani-demo-2026`). Keep the black window open while using the app; close it to stop. Next time, double-click again: your data is kept. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the script is plain text you can read).
+The first run asks: **1** = demo data (press Enter), **2** = clean start with your own owner account. It then opens http://127.0.0.1:8000 and prints the demo sign-in (`owner` / `gotani-demo-2026`). Keep the black window open while using the app; close it to stop. Next time, double-click again: your data is kept (in `db.sqlite3` in that folder; copy it to back up). Forgot a password? Double-click **`Reset-Password.bat`** (macOS / Linux: `./start.sh --reset-password`). If Windows shows "Windows protected your PC", click **More info → Run anyway** (the script is plain text you can read).
 
 The rest of this guide does the same steps by hand.
 
@@ -144,7 +144,7 @@ The two concurrency tests need PostgreSQL and are reported as skipped on SQLite;
 | `No module named django` | The virtual environment is not active. Run `.venv\Scripts\activate` (Windows) or `source .venv/bin/activate` again. |
 | `no such table: gotani_cache` | Run `python manage.py createcachetable`. |
 | `no such table ...` (other) | Run `python manage.py migrate`. |
-| Login fails | With demo data, run `python manage.py seed_demo --only ATP` again; check that `.env` exists and has `DEMO_PASSWORD=gotani-demo-2026`. Without `.env` the demo password is `gotani123` and the app asks for a new password after login. For a clean start, reset a forgotten password with `python manage.py changepassword <username>`. |
+| Login fails | With demo data, run `python manage.py seed_demo --only ATP` again; check that `.env` exists and has `DEMO_PASSWORD=gotani-demo-2026`. Without `.env` the demo password is `gotani123` and the app asks for a new password after login. For a forgotten password, double-click `Reset-Password.bat` or run `python manage.py changepassword <username>`. |
 | Port 8000 in use | `python manage.py runserver 8001`, then open http://127.0.0.1:8001 |
 | Start over with fresh data | Stop the server, delete `db.sqlite3`, repeat step 5. |
 
@@ -160,7 +160,7 @@ The two concurrency tests need PostgreSQL and are reported as skipped on SQLite;
 | Windows dengan Python 3.12+ | Klik dua kali **`Start-GoTani.bat`** di folder proyek. |
 | macOS / Linux dengan Python 3.12+ | Di terminal dalam folder proyek: `./start.sh` |
 
-Saat pertama dijalankan akan ditanya: **1** = data demo (tekan Enter), **2** = mulai bersih dengan akun pemilik sendiri. Lalu http://127.0.0.1:8000 terbuka dan info masuk demo ditampilkan (`owner` / `gotani-demo-2026`). Biarkan jendela hitam tetap terbuka selama memakai aplikasi; tutup untuk berhenti. Lain kali cukup klik dua kali lagi: data tetap tersimpan. Jika Windows menampilkan "Windows protected your PC", klik **More info → Run anyway** (skripnya berupa teks biasa yang bisa dibaca).
+Saat pertama dijalankan akan ditanya: **1** = data demo (tekan Enter), **2** = mulai bersih dengan akun pemilik sendiri. Lalu http://127.0.0.1:8000 terbuka dan info masuk demo ditampilkan (`owner` / `gotani-demo-2026`). Biarkan jendela hitam tetap terbuka selama memakai aplikasi; tutup untuk berhenti. Lain kali cukup klik dua kali lagi: data tetap tersimpan (di `db.sqlite3` dalam folder itu; salin file itu untuk cadangan). Lupa sandi? Klik dua kali **`Reset-Password.bat`** (macOS / Linux: `./start.sh --reset-password`). Jika Windows menampilkan "Windows protected your PC", klik **More info → Run anyway** (skripnya berupa teks biasa yang bisa dibaca).
 
 Bagian selanjutnya melakukan langkah yang sama secara manual.
 
@@ -290,6 +290,6 @@ Dua uji konkurensi butuh PostgreSQL dan tercatat sebagai dilewati (skipped) di S
 | `No module named django` | Virtual environment belum aktif. Jalankan lagi `.venv\Scripts\activate` (Windows) atau `source .venv/bin/activate`. |
 | `no such table: gotani_cache` | Jalankan `python manage.py createcachetable`. |
 | `no such table ...` (lainnya) | Jalankan `python manage.py migrate`. |
-| Gagal masuk | Dengan data demo, jalankan lagi `python manage.py seed_demo --only ATP`; pastikan `.env` ada dan berisi `DEMO_PASSWORD=gotani-demo-2026`. Tanpa `.env` sandi demo adalah `gotani123` dan aplikasi meminta sandi baru setelah masuk. Untuk mulai bersih, atur ulang sandi yang lupa dengan `python manage.py changepassword <username>`. |
+| Gagal masuk | Dengan data demo, jalankan lagi `python manage.py seed_demo --only ATP`; pastikan `.env` ada dan berisi `DEMO_PASSWORD=gotani-demo-2026`. Tanpa `.env` sandi demo adalah `gotani123` dan aplikasi meminta sandi baru setelah masuk. Untuk sandi yang lupa, klik dua kali `Reset-Password.bat` atau jalankan `python manage.py changepassword <username>`. |
 | Port 8000 sedang dipakai | `python manage.py runserver 8001`, lalu buka http://127.0.0.1:8001 |
 | Mulai ulang dengan data baru | Hentikan server, hapus `db.sqlite3`, ulangi langkah 5. |

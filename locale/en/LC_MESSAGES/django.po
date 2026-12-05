@@ -8287,6 +8287,10 @@ msgid "Batang = pendapatan hari itu, garis putus-putus = HPP. Jarak antara punca
 msgstr "Bars = that day's revenue, dashed line = COGS. The gap between a bar's top and the line is gross profit."
 
 #: templates\reports\dashboard.html
+msgid "Belum ada penjualan"
+msgstr "No sales yet"
+
+#: templates\reports\dashboard.html
 msgid "Belum ada uang masuk pada periode ini."
 msgstr "No cash in during this period."
 
