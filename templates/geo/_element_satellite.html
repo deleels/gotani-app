@@ -9,7 +9,7 @@
     <template x-if="state === 'error'"><p class="app-muted">{% translate "Tidak dapat memuat data satelit ·" %} <button type="button" class="app-link" @click="load()">{% translate "Coba lagi" %}</button></p></template>
     <template x-if="state === 'ok'">
       <div class="app-geo__parts">
-        <div x-show="d.message" class="gt-callout gt-callout--warning">{% icon "info" 18 %}<span class="gt-callout__title" x-text="d.message"></span></div>
+        <div x-show="d.message" class="gt-callout gt-callout--warning">{% icon "info" 18 %}<span class="gt-callout__title"><span x-text="d.message"></span> <a x-show="d.settings_url" :href="d.settings_url" class="app-link">{% translate "Pasang kunci" %}</a></span></div>
         <template x-if="d.satellite && d.satellite.passes.length">
           <div class="gt-metrics app-metrics3">
             <template x-for="k in ['ndvi', 'evi', 'evi2', 'nri', 'dswi', 'ndwi']" :key="k">

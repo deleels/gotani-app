@@ -28,6 +28,7 @@ class AuditLogAdmin(admin.ModelAdmin):
 @admin.register(FarmProfile)
 class FarmProfileAdmin(admin.ModelAdmin):
     list_display = ("name", "address", "latitude", "longitude", "updated_at")
+    exclude = ("agro_api_key",)  # set in Pengaturan → Satelit, shown masked there
 
 
 @admin.register(UserProfile)

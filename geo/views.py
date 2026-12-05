@@ -8,11 +8,12 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.views import View
 
 from core.csvexport import csv_response
 from core.services import get_farm_profile
-from farm.access import FARM_ROLES, FINANCE_ROLES, RoleRequiredMixin
+from farm.access import FARM_ROLES, FINANCE_ROLES, RoleRequiredMixin, get_roles
 from farm.models import FarmElement
 from farm.views_common import error_text
 
@@ -117,7 +118,10 @@ class PolygonDataView(RoleRequiredMixin, View):
 
     def get(self, request, pk):
         polygon = get_object_or_404(FieldPolygon.objects.select_related("element"), pk=pk)
-        return JsonResponse(polygon_data(polygon, services.sat_days(request.GET.get("days"))))
+        data = polygon_data(polygon, services.sat_days(request.GET.get("days")))
+        if data["reason"] in (services.SAT_NO_KEY, services.SAT_KEY_REJECTED) and get_roles(request).owner:
+            data["settings_url"] = reverse("core:settings") + "?tab=satelit"
+        return JsonResponse(data)
 
 
 class PolygonCsvView(RoleRequiredMixin, View):

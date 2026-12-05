@@ -255,6 +255,10 @@ msgid "kode"
 msgstr "code"
 
 #: core\models.py
+msgid "kunci Agromonitoring"
+msgstr "Agromonitoring key"
+
+#: core\models.py
 msgid "lintang"
 msgstr "latitude"
 
@@ -473,6 +477,18 @@ msgstr "That farm code is already used."
 #: core\services.py
 msgid "Koordinat di luar jangkauan."
 msgstr "Coordinates out of range."
+
+#: core\services.py
+msgid "Kunci Agromonitoring diganti"
+msgstr "Agromonitoring key changed"
+
+#: core\services.py
+msgid "Kunci Agromonitoring dihapus"
+msgstr "Agromonitoring key removed"
+
+#: core\services.py
+msgid "Kunci Agromonitoring tidak valid."
+msgstr "That Agromonitoring key isn't valid."
 
 #: core\services.py
 msgid "Lintang dan bujur harus diisi keduanya atau dikosongkan keduanya."
@@ -797,6 +813,22 @@ msgstr "Farm %(farm)s deleted."
 #: core\views.py
 msgid "Kebun %(farm)s dinonaktifkan."
 msgstr "Farm %(farm)s deactivated."
+
+#: core\views.py
+msgid "Kunci Agromonitoring dihapus."
+msgstr "Agromonitoring key removed."
+
+#: core\views.py
+msgid "Kunci disimpan dan diterima Agromonitoring."
+msgstr "Key saved and accepted by Agromonitoring."
+
+#: core\views.py
+msgid "Kunci disimpan, tetapi Agromonitoring menolaknya. Kunci baru bisa butuh beberapa jam sampai aktif; periksa lagi nanti."
+msgstr "Key saved, but Agromonitoring refused it. A new key can take a few hours to activate; check again later."
+
+#: core\views.py
+msgid "Kunci disimpan. Agromonitoring tidak bisa dihubungi untuk mengeceknya sekarang."
+msgstr "Key saved. Agromonitoring can't be reached to check it right now."
 
 #: core\views.py
 msgid "Langkah kasir"
@@ -2883,6 +2915,10 @@ msgid "Cerah berawan"
 msgstr "Mostly clear"
 
 #: geo\services.py
+msgid "Data satelit belum tersedia: kunci Agromonitoring belum dipasang. Pemilik kebun bisa memasangnya gratis di Pengaturan → Satelit."
+msgstr "Satellite data isn't available yet: no Agromonitoring key. The farm owner can add a free one in Settings → Satellite."
+
+#: geo\services.py
 msgid "Data satelit tidak tersedia: poligon ini %(ha)s ha, sedangkan Agromonitoring memerlukan 1–3.000 ha. Gambar poligon yang lebih luas (mis. seluruh lahan terbuka) untuk NDVI."
 msgstr "Satellite data not available: this boundary is %(ha)s ha and Agromonitoring needs 1–3,000 ha. Draw a larger boundary (e.g. the whole open field) for NDVI."
 
@@ -2895,12 +2931,8 @@ msgid "Data tidak tersedia: Agromonitoring menolak poligon ini (periksa luas dan
 msgstr "Data not available: Agromonitoring rejected this boundary (check its area and shape)."
 
 #: geo\services.py
-msgid "Data tidak tersedia: kunci Agromonitoring (AGRO_API_KEY) belum dipasang di server."
-msgstr "Data not available: the Agromonitoring key (AGRO_API_KEY) isn't set on the server."
-
-#: geo\services.py
-msgid "Data tidak tersedia: kunci Agromonitoring ditolak. Periksa AGRO_API_KEY; kunci baru bisa butuh beberapa jam sampai aktif."
-msgstr "Data not available: the Agromonitoring key was rejected. Check AGRO_API_KEY; a new key can take a few hours to activate."
+msgid "Data tidak tersedia: kunci Agromonitoring ditolak. Periksa kunci di Pengaturan → Satelit; kunci baru bisa butuh beberapa jam sampai aktif."
+msgstr "Data not available: the Agromonitoring key was refused. Check it in Settings → Satellite; a new key can take a few hours to activate."
 
 #: geo\services.py
 msgid "Data tidak tersedia: layanan Agromonitoring tidak merespons. Coba lagi nanti."
@@ -4655,12 +4687,24 @@ msgid "Peran"
 msgstr "Role"
 
 #: templates\core\settings.html
+msgid ", tanpa kartu kredit."
+msgstr ", no credit card."
+
+#: templates\core\settings.html
 msgid "Aktifkan"
 msgstr "Activate"
 
 #: templates\core\settings.html
 msgid "Bagian pengaturan"
 msgstr "Settings sections"
+
+#: templates\core\settings.html
+msgid "Belum ada kunci kebun ini; memakai kunci dari file .env server."
+msgstr "This farm has no key of its own; using the key from the server's .env file."
+
+#: templates\core\settings.html
+msgid "Belum ada kunci, jadi data satelit belum tampil."
+msgstr "No key yet, so satellite data doesn't show."
 
 #: templates\core\settings.html
 msgid "Belum ada rekening untuk dicetak di invoice."
@@ -4679,12 +4723,24 @@ msgid "Berlaku sampai"
 msgstr "Valid until"
 
 #: templates\core\settings.html
+msgid "Buka halaman akun → API keys, lalu salin kuncinya."
+msgstr "Open your account page → API keys and copy the key."
+
+#: templates\core\settings.html
 msgid "Cari desa, kecamatan atau kota"
 msgstr "Search a village, district or town"
 
 #: templates\core\settings.html
 msgid "Catatan tera timbangan ini dihapus dari daftar."
 msgstr "This scale's verification record is removed from the list."
+
+#: templates\core\settings.html
+msgid "Daftar gratis di"
+msgstr "Sign up for free at"
+
+#: templates\core\settings.html
+msgid "Data satelit berhenti tampil sampai kunci dipasang lagi."
+msgstr "Satellite data stops showing until a key is added again."
 
 #: templates\core\settings.html
 msgid "Dicetak di invoice di bawah Pembayaran ke. Hanya teks, tidak terhubung ke bank."
@@ -4699,8 +4755,20 @@ msgid "Hapus kebun"
 msgstr "Delete farm"
 
 #: templates\core\settings.html
+msgid "Hapus kunci"
+msgstr "Remove key"
+
+#: templates\core\settings.html
+msgid "Hapus kunci Agromonitoring?"
+msgstr "Remove the Agromonitoring key?"
+
+#: templates\core\settings.html
 msgid "Hapus sertifikat tera?"
 msgstr "Delete verification certificate?"
+
+#: templates\core\settings.html
+msgid "Indeks vegetasi (NDVI dan lainnya) di Cuaca & Satelit memakai layanan gratis Agromonitoring. Cuaca dan data tanah tidak butuh kunci."
+msgstr "Vegetation indices (NDVI and the rest) in Weather & Satellite use the free Agromonitoring service. Weather and soil data need no key."
 
 #: templates\core\settings.html
 msgid "Kebun disembunyikan dari pilihan kebun; datanya tetap ada dan bisa diaktifkan lagi dari kebun lain."
@@ -4721,6 +4789,14 @@ msgstr "Type at least 3 letters."
 #: templates\core\settings.html
 msgid "Klik peta untuk menaruh pin; lintang dan bujur di atas ikut terisi."
 msgstr "Click the map to drop a pin; the latitude and longitude above fill in."
+
+#: templates\core\settings.html
+msgid "Kunci Agromonitoring"
+msgstr "Agromonitoring key"
+
+#: templates\core\settings.html
+msgid "Kunci baru"
+msgstr "New key"
 
 #: templates\core\settings.html
 msgid "Lokasi kebun"
@@ -4795,12 +4871,24 @@ msgid "Tanggal tera"
 msgstr "Verification date"
 
 #: templates\core\settings.html
+msgid "Tempel di bawah dan simpan. Kunci baru bisa butuh beberapa jam sampai aktif."
+msgstr "Paste it below and save. A new key can take a few hours to activate."
+
+#: templates\core\settings.html
+msgid "Tempel kunci API"
+msgstr "Paste the API key"
+
+#: templates\core\settings.html
 msgid "Tera"
 msgstr "Verified"
 
 #: templates\core\settings.html
 msgid "Tera timbangan"
 msgstr "Scale verification"
+
+#: templates\core\settings.html
+msgid "Terpasang:"
+msgstr "Installed:"
 
 #: templates\core\settings.html
 msgid "Tidak bisa dihapus karena sudah ada %(what)s (disimpan 10 tahun). Nonaktifkan saja."
@@ -6583,6 +6671,10 @@ msgid "Memuat data…"
 msgstr "Loading data…"
 
 #: templates\geo\_element_satellite.html
+msgid "Pasang kunci"
+msgstr "Add a key"
+
+#: templates\geo\_element_satellite.html
 msgid "Perkiraan model Open-Meteo, bukan sensor."
 msgstr "Open-Meteo model estimate, not a sensor."
 
@@ -8243,6 +8335,10 @@ msgid "· tutup paksa oleh"
 msgstr "· force-closed by"
 
 #: templates\registration\login.html
+msgid "Akun demo"
+msgstr "Demo accounts"
+
+#: templates\registration\login.html
 msgid "Kata sandi"
 msgstr "Password"
 
@@ -8267,8 +8363,20 @@ msgid "Nama pengguna atau kata sandi salah."
 msgstr "Wrong username or password."
 
 #: templates\registration\login.html
+msgid "Sandi semua akun:"
+msgstr "Password for every account:"
+
+#: templates\registration\login.html
+msgid "Sandi sudah diganti? Jalankan Reset-Password.bat."
+msgstr "Password changed? Run Reset-Password.bat."
+
+#: templates\registration\login.html
 msgid "Selamat datang kembali"
 msgstr "Welcome back"
+
+#: templates\registration\login.html
+msgid "klik akun untuk mengisi."
+msgstr "click an account to fill it in."
 
 #: templates\reports\dashboard.html
 msgid "Aset persediaan, bukan beban: baru menjadi biaya saat dipakai."
@@ -8918,6 +9026,12 @@ msgstr "Shops and vendors for input purchases and expenses. A new name typed in 
 
 msgid "Dasar pengenaan"
 msgstr "Taxable base"
+
+msgid "Data tidak tersedia: kunci Agromonitoring (AGRO_API_KEY) belum dipasang di server."
+msgstr "Data not available: the Agromonitoring key (AGRO_API_KEY) isn't set on the server."
+
+msgid "Data tidak tersedia: kunci Agromonitoring ditolak. Periksa AGRO_API_KEY; kunci baru bisa butuh beberapa jam sampai aktif."
+msgstr "Data not available: the Agromonitoring key was rejected. Check AGRO_API_KEY; a new key can take a few hours to activate."
 
 msgid "Diperkirakan %(round)s mm — tunda penyemprotan, cek drainase."
 msgstr "About %(round)s mm expected — hold off spraying and check drainage."

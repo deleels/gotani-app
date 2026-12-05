@@ -78,6 +78,23 @@
       <button class="gt-btn gt-btn--outline gt-btn--md">{% translate "Tambah" %}</button>
     </form>
   </div>
+  {% elif tab == "satelit" %}
+  <div class="gt-card app-formpage--narrow" id="satelit">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Kunci Agromonitoring" %} {% info_tip _("Indeks vegetasi (NDVI dan lainnya) di Cuaca & Satelit memakai layanan gratis Agromonitoring. Cuaca dan data tanah tidak butuh kunci.") %}</h2></div>
+    <p class="app-muted">{% if agro.own %}{% translate "Terpasang:" %} <code>{{ agro.masked }}</code>{% elif agro.server %}{% translate "Belum ada kunci kebun ini; memakai kunci dari file .env server." %}{% else %}{% translate "Belum ada kunci, jadi data satelit belum tampil." %}{% endif %}</p>
+    <ol class="app-steps">
+      <li>{% translate "Daftar gratis di" %} <a href="https://agromonitoring.com/" target="_blank" rel="noopener" class="app-link">agromonitoring.com</a>{% translate ", tanpa kartu kredit." %}</li>
+      <li>{% translate "Buka halaman akun → API keys, lalu salin kuncinya." %}</li>
+      <li>{% translate "Tempel di bawah dan simpan. Kunci baru bisa butuh beberapa jam sampai aktif." %}</li>
+    </ol>
+    <form method="post" action="{% url 'core:settings_agro_key' %}" class="app-rowform">{% csrf_token %}
+      <input name="agro_api_key" type="password" maxlength="64" autocomplete="off" spellcheck="false" required class="app-field" aria-label="{% translate 'Kunci Agromonitoring' %}" placeholder="{% if agro.own %}{% translate 'Kunci baru' %}{% else %}{% translate 'Tempel kunci API' %}{% endif %}">
+      <button class="gt-btn gt-btn--solid gt-btn--md">{% translate "Simpan" %}</button>
+    </form>
+    {% if agro.own %}
+    <form method="post" action="{% url 'core:settings_agro_key' %}" data-confirm-title="{% translate 'Hapus kunci Agromonitoring?' %}" data-confirm="{% translate 'Data satelit berhenti tampil sampai kunci dipasang lagi.' %}" data-confirm-action="{% translate 'Hapus' %}">{% csrf_token %}<button name="remove" value="1" class="gt-btn gt-btn--ghost gt-btn--sm">{% translate "Hapus kunci" %}</button></form>
+    {% endif %}
+  </div>
   {% elif tab == "varietas" %}
   <div class="gt-card app-tablecard">
     <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Varietas" %}</h2>

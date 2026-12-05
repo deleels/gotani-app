@@ -3,10 +3,10 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
 from core import pwa
+from core import views as core_views
 from reports.views import DashboardView, HomeView
 
 urlpatterns = [
@@ -21,8 +21,7 @@ urlpatterns = [
     path("invoice/", include("invoicing.urls")),
     path("peta/", include("geo.urls")),
     path("", include("core.urls")),
-    # A signed-in user who opens the login page goes home instead of seeing the form again.
-    path("accounts/login/", auth_views.LoginView.as_view(redirect_authenticated_user=True), name="login"),
+    path("accounts/login/", core_views.LoginView.as_view(), name="login"),
     path("accounts/", include("django.contrib.auth.urls")),
     path("admin/", admin.site.urls),
 ]

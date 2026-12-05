@@ -187,6 +187,7 @@ def main():
         shutil.copyfile(ROOT / ".env.example", env)
         say("File pengaturan .env dibuat.", "Settings file .env created.")
 
+    os.environ["GOTANI_LOCAL"] = "1"  # the login page may show the demo accounts
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
     sys.path.insert(0, str(ROOT))
     import django

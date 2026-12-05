@@ -1,6 +1,6 @@
 {% extends "base_bare.html" %}
 {% load i18n %}
-{% load static ui %}
+{% load static ui gotani %}
 {% block title %}{% translate "Masuk" %}{% endblock %}
 {% block body %}
 <div class="app-login">
@@ -10,7 +10,7 @@
   </section>
   <section class="app-login__form">
     {% include "components/lang_switch.html" with extra="app-langsw--login" %}
-    <div class="app-login__inner">
+    <div class="app-login__inner" x-data>
       <h1 class="app-login__title">{% translate "Selamat datang kembali" %}</h1>
       <p class="app-login__sub">{% translate "Masuk dengan akun yang diberikan pemilik kebun." %}</p>
       {% if form.errors %}<div class="gt-callout gt-callout--danger app-login__error" role="alert"><span class="gt-callout__title">{% translate "Nama pengguna atau kata sandi salah." %}</span></div>{% endif %}
@@ -30,6 +30,21 @@
         </div>
         <button class="gt-btn gt-btn--primary gt-btn--md gt-btn--block">{% translate "Masuk" %}</button>
       </form>
+      {% if demo_accounts %}
+      {# Launcher demo only (GOTANI_LOCAL + DEMO_PASSWORD + demo farm): a click fills in the form. #}
+      <section class="app-demo" aria-labelledby="demo-title">
+        <h2 id="demo-title" class="app-demo__title">{% translate "Akun demo" %}</h2>
+        <p class="app-demo__sub">{% translate "Sandi semua akun:" %} <code class="app-demo__pw">{{ demo_password }}</code> · {% translate "klik akun untuk mengisi." %}</p>
+        <ul class="app-demo__list">
+          {% for a in demo_accounts %}
+          <li><button type="button" class="app-demo__row" data-demo-user="{{ a.username }}" data-demo-pw="{{ demo_password }}"
+                @click="document.getElementById('id_username').value = $el.dataset.demoUser; document.getElementById('id_password').value = $el.dataset.demoPw; $el.closest('.app-login__inner').querySelector('form button:not([type=button])').focus()">
+            <span class="app-strong">{{ a.username }}</span><span class="app-muted">{{ a.role|rolename }}</span></button></li>
+          {% endfor %}
+        </ul>
+        <p class="app-demo__foot">{% translate "Sandi sudah diganti? Jalankan Reset-Password.bat." %}</p>
+      </section>
+      {% endif %}
       <p class="app-login__sub app-login__foot">{% translate "Lupa kata sandi? Minta pemilik kebun mengatur ulang di halaman Staf." %}</p>
     </div>
   </section>

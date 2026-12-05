@@ -103,7 +103,7 @@ class SettingsView(RoleRequiredMixin, View):
     template_name = "core/settings.html"
 
     TABS = (("profil", _l("Profil kebun")), ("varietas", _l("Varietas")), ("rekening", _l("Rekening pembayaran")),
-            ("tera", _l("Tera timbangan")), ("kebun", _l("Status kebun")))
+            ("tera", _l("Tera timbangan")), ("satelit", _l("Satelit")), ("kebun", _l("Status kebun")))
 
     def get(self, request):
         tab = request.GET.get("tab")
@@ -120,8 +120,13 @@ class SettingsView(RoleRequiredMixin, View):
         return {"form": form, "tab": tab, "tabs": self.TABS, "varieties": Variety.objects.all(),
                 "payment_accounts": PaymentAccount.objects.filter(is_active=True),
                 "scales": ScaleCertificate.objects.all(), "scale_form": ScaleCertificateForm(),
-                "today": timezone.localdate(), "money_records": services.farm_money_records(services.get_farm_profile()),
+                "today": timezone.localdate(), "agro": self.agro_status(), "money_records": services.farm_money_records(services.get_farm_profile()),
                 "inactive_farms": [f for f in services.user_farms(self.request.user, include_inactive=True) if not f.is_active]}
+
+    @staticmethod
+    def agro_status():
+        own = services.get_farm_profile().agro_api_key
+        return {"own": own, "masked": "••••" + own[-4:] if own else "", "server": bool(settings.AGRO_API_KEY)}
 
     def post(self, request):
         profile = services.get_farm_profile()
@@ -135,6 +140,35 @@ class SettingsView(RoleRequiredMixin, View):
                 messages.success(request, _("Profil kebun disimpan."))
                 return redirect("core:settings")
         return render(request, self.template_name, self.context(form), status=400)
+
+
+class AgroKeyView(RoleRequiredMixin, View):
+    """Pengaturan → Satelit: save or remove the farm's Agromonitoring key, then one test call."""
+
+    allowed_roles = (ROLE_OWNER,)
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from geo import services as geo
+
+        key = "" if "remove" in request.POST else request.POST.get("agro_api_key", "")
+        try:
+            services.set_agro_key(request.user, key)
+        except ValidationError as exc:
+            messages.error(request, error_text(exc))
+        else:
+            if not key.strip():
+                messages.success(request, _("Kunci Agromonitoring dihapus."))
+            else:
+                result = geo.check_agro_key(key.strip())
+                if result == geo.AGRO_KEY_OK:
+                    messages.success(request, _("Kunci disimpan dan diterima Agromonitoring."))
+                elif result == geo.AGRO_KEY_REJECTED:
+                    messages.warning(request, _("Kunci disimpan, tetapi Agromonitoring menolaknya. Kunci baru bisa butuh "
+                                                "beberapa jam sampai aktif; periksa lagi nanti."))
+                else:
+                    messages.warning(request, _("Kunci disimpan. Agromonitoring tidak bisa dihubungi untuk mengeceknya sekarang."))
+        return redirect(reverse("core:settings") + "?tab=satelit")
 
 
 class FarmPickView(View):
@@ -258,6 +292,18 @@ class ScaleCertificateView(RoleRequiredMixin, View):
         else:
             messages.success(request, _("Sertifikat tera disimpan."))
         return redirect(reverse("core:settings") + "?tab=tera")
+
+
+class LoginView(auth_views.LoginView):
+    """A signed-in user who opens the login page goes home instead of seeing the form again."""
+
+    redirect_authenticated_user = True
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["demo_accounts"] = services.demo_login_accounts()
+        ctx["demo_password"] = settings.DEMO_PASSWORD if ctx["demo_accounts"] else ""
+        return ctx
 
 
 class PasswordChangeView(auth_views.PasswordChangeView):

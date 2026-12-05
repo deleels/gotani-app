@@ -490,7 +490,25 @@ def fetch_soil_model(lat, lon):
 
 
 def agro_key():
-    return getattr(settings, "AGRO_API_KEY", "") or ""
+    """The active farm's own key (Pengaturan → Satelit), else AGRO_API_KEY from .env."""
+    from core.tenancy import current_farm
+
+    return current_farm().agro_api_key or getattr(settings, "AGRO_API_KEY", "") or ""
+
+
+AGRO_KEY_OK, AGRO_KEY_REJECTED, AGRO_KEY_UNCHECKED = "OK", "REJECTED", "UNCHECKED"
+
+
+def check_agro_key(key):
+    """One call to see whether Agromonitoring accepts the key. A fresh key can be refused for hours."""
+    try:
+        r = requests.get(f"{AGRO_BASE}/polygons", params={"appid": key}, timeout=TIMEOUT)
+    except requests.RequestException as exc:
+        log.warning("Cek kunci Agromonitoring gagal: %s", exc)
+        return AGRO_KEY_UNCHECKED
+    if r.status_code in (401, 403):
+        return AGRO_KEY_REJECTED
+    return AGRO_KEY_OK if r.status_code < 400 else AGRO_KEY_UNCHECKED
 
 
 def _agro_delete(polygon_id):
@@ -543,13 +561,14 @@ def satellite_block_reason(polygon: FieldPolygon):
 def satellite_message(reason, polygon: FieldPolygon):
     ha = f"{polygon.area_ha.normalize():f}".replace(".", ",")
     return {
-        SAT_NO_KEY: _("Data tidak tersedia: kunci Agromonitoring (AGRO_API_KEY) belum dipasang di server."),
+        SAT_NO_KEY: _("Data satelit belum tersedia: kunci Agromonitoring belum dipasang. Pemilik kebun bisa "
+                       "memasangnya gratis di Pengaturan → Satelit."),
         SAT_TOO_SMALL: _("Data satelit tidak tersedia: poligon ini %(ha)s ha, sedangkan Agromonitoring memerlukan 1–3.000 ha. "
                           "Gambar poligon yang lebih luas (mis. seluruh lahan terbuka) untuk NDVI.") % {"ha": ha},
         SAT_ARCHIVED: _("Lingkungan ini diarsipkan, jadi data satelitnya tidak diambil lagi."),
         SAT_COVERED: _("Indeks vegetasi tidak ditampilkan: %(type)s beratap, jadi satelit melihat atapnya, bukan tanaman. "
                         "Data tanah dan cuaca tetap tersedia.") % {"type": polygon.element.get_element_type_display() if polygon.element_id else ""},
-        SAT_KEY_REJECTED: _("Data tidak tersedia: kunci Agromonitoring ditolak. Periksa AGRO_API_KEY; "
+        SAT_KEY_REJECTED: _("Data tidak tersedia: kunci Agromonitoring ditolak. Periksa kunci di Pengaturan → Satelit; "
                              "kunci baru bisa butuh beberapa jam sampai aktif."),
         SAT_POLYGON_REJECTED: _("Data tidak tersedia: Agromonitoring menolak poligon ini (periksa luas dan bentuknya)."),
         SAT_API_ERROR: _("Data tidak tersedia: layanan Agromonitoring tidak merespons. Coba lagi nanti."),

@@ -14,7 +14,7 @@
 | Windows with Python 3.12+ | Double-click **`Start-GoTani.bat`** in the project folder. |
 | macOS / Linux with Python 3.12+ | In a terminal inside the project folder: `./start.sh` |
 
-The first run asks: **1** = demo data (press Enter), **2** = clean start with your own owner account. It then opens http://127.0.0.1:8000 and prints the demo sign-in (`owner` / `gotani-demo-2026`). Keep the black window open while using the app; close it to stop. Next time, double-click again: your data is kept (in `db.sqlite3` in that folder; copy it to back up). Forgot a password? Double-click **`Reset-Password.bat`** (macOS / Linux: `./start.sh --reset-password`). If Windows shows "Windows protected your PC", click **More info → Run anyway** (the script is plain text you can read).
+The first run asks: **1** = demo data (press Enter), **2** = clean start with your own owner account. It then opens http://127.0.0.1:8000 and the login page lists the demo accounts (click one to fill it in; password `gotani-demo-2026`). Keep the black window open while using the app; close it to stop. Next time, double-click again: your data is kept (in `db.sqlite3` in that folder; copy it to back up). Forgot a password? Double-click **`Reset-Password.bat`** (macOS / Linux: `./start.sh --reset-password`). If Windows shows "Windows protected your PC", click **More info → Run anyway** (the script is plain text you can read).
 
 The rest of this guide does the same steps by hand.
 
@@ -133,7 +133,7 @@ The two concurrency tests need PostgreSQL and are reported as skipped on SQLite;
 
 ### Optional features
 
-- **Satellite indices (NDVI):** need a free Agromonitoring key in `.env` as `AGRO_API_KEY=...`. Without it the satellite panel shows "data tidak tersedia" and the rest of the app works normally.
+- **Satellite indices (NDVI):** need a free key from agromonitoring.com. Sign in as the owner and paste it in Pengaturan → Satelit (or set `AGRO_API_KEY=...` in `.env` for every farm). Without it the satellite cards say so and the rest of the app works normally.
 - **Weather and map tiles** load from free public services (Open-Meteo, Esri) and need internet. Offline, those panels show a "cannot load" message.
 
 ### Troubleshooting
@@ -160,7 +160,7 @@ The two concurrency tests need PostgreSQL and are reported as skipped on SQLite;
 | Windows dengan Python 3.12+ | Klik dua kali **`Start-GoTani.bat`** di folder proyek. |
 | macOS / Linux dengan Python 3.12+ | Di terminal dalam folder proyek: `./start.sh` |
 
-Saat pertama dijalankan akan ditanya: **1** = data demo (tekan Enter), **2** = mulai bersih dengan akun pemilik sendiri. Lalu http://127.0.0.1:8000 terbuka dan info masuk demo ditampilkan (`owner` / `gotani-demo-2026`). Biarkan jendela hitam tetap terbuka selama memakai aplikasi; tutup untuk berhenti. Lain kali cukup klik dua kali lagi: data tetap tersimpan (di `db.sqlite3` dalam folder itu; salin file itu untuk cadangan). Lupa sandi? Klik dua kali **`Reset-Password.bat`** (macOS / Linux: `./start.sh --reset-password`). Jika Windows menampilkan "Windows protected your PC", klik **More info → Run anyway** (skripnya berupa teks biasa yang bisa dibaca).
+Saat pertama dijalankan akan ditanya: **1** = data demo (tekan Enter), **2** = mulai bersih dengan akun pemilik sendiri. Lalu http://127.0.0.1:8000 terbuka dan halaman masuk menampilkan akun demo (klik salah satu untuk mengisi; sandi `gotani-demo-2026`). Biarkan jendela hitam tetap terbuka selama memakai aplikasi; tutup untuk berhenti. Lain kali cukup klik dua kali lagi: data tetap tersimpan (di `db.sqlite3` dalam folder itu; salin file itu untuk cadangan). Lupa sandi? Klik dua kali **`Reset-Password.bat`** (macOS / Linux: `./start.sh --reset-password`). Jika Windows menampilkan "Windows protected your PC", klik **More info → Run anyway** (skripnya berupa teks biasa yang bisa dibaca).
 
 Bagian selanjutnya melakukan langkah yang sama secara manual.
 
@@ -279,7 +279,7 @@ Dua uji konkurensi butuh PostgreSQL dan tercatat sebagai dilewati (skipped) di S
 
 ### Fitur opsional
 
-- **Indeks satelit (NDVI):** butuh kunci gratis Agromonitoring di `.env` sebagai `AGRO_API_KEY=...`. Tanpa kunci, panel satelit menampilkan "data tidak tersedia" dan bagian lain aplikasi tetap berjalan normal.
+- **Indeks satelit (NDVI):** butuh kunci gratis dari agromonitoring.com. Masuk sebagai pemilik lalu tempel di Pengaturan → Satelit (atau isi `AGRO_API_KEY=...` di `.env` untuk semua kebun). Tanpa kunci, kartu satelit menjelaskannya dan bagian lain aplikasi tetap berjalan normal.
 - **Cuaca dan ubin peta** dimuat dari layanan publik gratis (Open-Meteo, Esri) dan butuh internet. Saat offline, panel tersebut menampilkan pesan "tidak dapat memuat".
 
 ### Pemecahan masalah

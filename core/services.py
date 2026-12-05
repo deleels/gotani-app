@@ -45,6 +45,29 @@ def require_owner(actor):
         raise PermissionDenied(_("Hanya OWNER yang dapat melakukan ini."))
 
 
+@transaction.atomic
+def set_agro_key(actor, key):
+    """OWNER sets or clears the active farm's Agromonitoring key. Polygons registered under another key
+    belong to that account, so they register again under the new one. The log never holds the key."""
+    from geo.models import FieldPolygon
+
+    from .audit import log_event
+
+    require_owner(actor)
+    key = (key or "").strip()
+    if len(key) > 64 or any(c.isspace() for c in key):
+        raise ValidationError(_("Kunci Agromonitoring tidak valid."))
+    farm = get_farm_profile()
+    if key == farm.agro_api_key:
+        return farm
+    farm.agro_api_key = key
+    farm.save(update_fields=["agro_api_key", "updated_at"])
+    FieldPolygon.all_farms.filter(farm=farm).update(agro_polygon_id=None)
+    log_event(actor, "AGRO_KEY_SET" if key else "AGRO_KEY_REMOVED", farm,
+              _("Kunci Agromonitoring diganti") if key else _("Kunci Agromonitoring dihapus"))
+    return farm
+
+
 def update_farm_profile(actor, **fields) -> FarmProfile:
     require_owner(actor)
     unknown = set(fields) - set(PROFILE_FIELDS)
@@ -400,3 +423,17 @@ def delete_farm(actor, farm, *, typed_name):
     UserProfile.objects.filter(last_farm=farm).update(last_farm=None)
     Membership.objects.filter(farm=farm).delete()
     farm.delete()
+
+
+DEMO_FARM_CODE = "ATP"
+DEMO_LOGINS = ("owner", "manager", "worker", "cashier")
+
+
+def demo_login_accounts():
+    """The login page's "Akun demo" box: only when the launcher runs the app on this computer
+    (settings.GOTANI_LOCAL), DEMO_PASSWORD is set and the demo farm exists. Never on a server."""
+    if not (settings.GOTANI_LOCAL and settings.DEMO_PASSWORD):
+        return []
+    rows = {m.user.username: m.role for m in Membership.objects.filter(
+        farm__code=DEMO_FARM_CODE, user__is_active=True, user__username__in=DEMO_LOGINS).select_related("user")}
+    return [{"username": name, "role": rows[name]} for name in DEMO_LOGINS if name in rows]

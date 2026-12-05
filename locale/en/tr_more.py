@@ -109,8 +109,6 @@ TR = {
     "sedang hujan": "raining now",
     "angin %(wind)s km/j": "wind %(wind)s km/h",
     "peluang hujan %(pct)s%% dalam %(hours)s jam": "%(pct)s%% chance of rain within %(hours)s hours",
-    "Data tidak tersedia: kunci Agromonitoring (AGRO_API_KEY) belum dipasang di server.": "Data not available: the Agromonitoring key (AGRO_API_KEY) isn't set on the server.",
-    "Data tidak tersedia: kunci Agromonitoring ditolak. Periksa AGRO_API_KEY; kunci baru bisa butuh beberapa jam sampai aktif.": "Data not available: the Agromonitoring key was rejected. Check AGRO_API_KEY; a new key can take a few hours to activate.",
     "Data tidak tersedia: Agromonitoring menolak poligon ini (periksa luas dan bentuknya).": "Data not available: Agromonitoring rejected this boundary (check its area and shape).",
     "Data tidak tersedia: layanan Agromonitoring tidak merespons. Coba lagi nanti.": "Data not available: Agromonitoring isn't responding. Try again later.",
     "Belum ada citra satelit untuk poligon ini. Citra pertama bisa butuh beberapa hari setelah poligon didaftarkan.": "No satellite image for this boundary yet. The first image can take a few days after the boundary is registered.",

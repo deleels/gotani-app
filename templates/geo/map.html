@@ -143,7 +143,7 @@
         <div class="app-geo__parts">
           <template x-if="loading"><p class="app-muted">{% translate "Memuat data satelit…" %}</p></template>
           <template x-if="!loading && dataError"><p class="app-muted">{% translate "Tidak dapat memuat data satelit ·" %} <button type="button" class="app-link" @click="loadData()">{% translate "Coba lagi" %}</button></p></template>
-          <template x-if="!loading && !dataError && message"><div class="gt-callout" :class="reason === 'NO_IMAGERY' ? '' : 'gt-callout--warning'">{% icon "info" 18 %}<span class="gt-callout__title" x-text="message"></span></div></template>
+          <template x-if="!loading && !dataError && message"><div class="gt-callout" :class="reason === 'NO_IMAGERY' ? '' : 'gt-callout--warning'">{% icon "info" 18 %}<span class="gt-callout__title"><span x-text="message"></span> <a x-show="settingsUrl" :href="settingsUrl" class="app-link">{% translate "Pasang kunci" %}</a></span></div></template>
           <div x-show="!loading && sat" class="app-geo__parts">
             <p class="app-row__meta" x-show="lp()" x-text="lp() ? '{% jt "Lintasan cerah terakhir" %} ' + fmtDay(lp().dt) + ' · {% jt "awan" %} ' + Math.round(lp().cloud || 0) + '%' : ''"></p>
             <div class="gt-metrics app-metrics3" x-show="sat && sat.passes.length">
@@ -289,7 +289,7 @@ function geoPage() {
   const layers = {};
   return {
     polygons: data.polygons, elements: data.elements, canEdit: data.can_edit, agroEnabled: data.agro_enabled,
-    selected: null, sat: null, soil: null, message: null, reason: null, loading: false, dataError: false, showNdvi: false, ndvi: null, ndviLoading: false,
+    selected: null, sat: null, soil: null, message: null, reason: null, settingsUrl: null, loading: false, dataError: false, showNdvi: false, ndvi: null, ndviLoading: false,
     touch: !!(window.matchMedia && matchMedia("(pointer: coarse)").matches),
     days: 60, csvUrl() { return this.selected ? `${base}${this.selected.id}/data.csv?days=${this.days}` : "#"; },
     query: "", places: [], searchMsg: "", searching: false,
@@ -494,7 +494,7 @@ function geoPage() {
         const r = await fetch(`${base}${p.id}/data/?days=${this.days}`);
         if (!r.ok) throw new Error(r.status);
         const d = await r.json();
-        this.sat = d.satellite; this.soil = d.soil; this.message = d.message; this.reason = d.reason; this.agroEnabled = d.agro_enabled;
+        this.sat = d.satellite; this.soil = d.soil; this.message = d.message; this.reason = d.reason; this.settingsUrl = d.settings_url || null; this.agroEnabled = d.agro_enabled;
         this.$nextTick(() => this.drawChart());
       } catch (e) { this.dataError = true; }
       this.loading = false;

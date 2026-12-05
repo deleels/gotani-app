@@ -25,6 +25,8 @@ class Farm(models.Model):
     code = models.CharField(_l("kode"), max_length=6, unique=True)
     kind = models.CharField(_l("jenis kebun"), max_length=12, choices=Kind.choices, default=Kind.COMMERCIAL)
     is_active = models.BooleanField(_l("aktif"), default=True)
+    # The farm's own Agromonitoring key (Pengaturan → Satelit); blank = AGRO_API_KEY from .env. Never sent to the browser.
+    agro_api_key = models.CharField(_l("kunci Agromonitoring"), max_length=64, blank=True)
     created_at = models.DateTimeField(_l("dibuat pada"), default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
 

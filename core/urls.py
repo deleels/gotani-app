@@ -12,6 +12,7 @@ urlpatterns = [
     path("akun/bahasa/", views.SetLanguageView.as_view(), name="set_language"),
     path("notifikasi/", views.NotificationsView.as_view(), name="notifications"),
     path("pengaturan/", views.SettingsView.as_view(), name="settings"),
+    path("pengaturan/satelit/", views.AgroKeyView.as_view(), name="settings_agro_key"),
     path("kebun/pilih/", views.FarmPickView.as_view(), name="farm_pick"),
     path("kebun/baru/", views.FarmCreateView.as_view(), name="farm_create"),
     path("kebun/<int:pk>/<str:action>/", views.FarmLifecycleView.as_view(), name="farm_lifecycle"),

@@ -157,8 +157,15 @@ CACHES = {
     }
 }
 
-# Agromonitoring free-tier key (server-side only, never sent to the browser). Optional.
+# Agromonitoring free-tier key (server-side only, never sent to the browser). Optional: a farm's own key,
+# set in Pengaturan, wins over this one.
 AGRO_API_KEY = os.environ.get("AGRO_API_KEY", "")
+
+# Password of the seed_demo accounts. Unset: seed_demo makes a random one and prints it.
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
+# Set by start.py (the one-click launcher): the app runs on this computer only, so the login page may
+# list the demo accounts with their password.
+GOTANI_LOCAL = env_bool("GOTANI_LOCAL")
 
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"

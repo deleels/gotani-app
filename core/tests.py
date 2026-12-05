@@ -341,3 +341,43 @@ class ProfilePageTests(TestCase):
         self.assertEqual(self.client.post(url, {"first_name": "  "}).status_code, 400)
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 302)
+
+
+class DemoLoginBoxTests(Base):
+    """The launcher's demo lists its accounts on the login page; a server never does."""
+
+    def setUp(self):
+        super().setUp()
+        from core.models import Farm, Membership
+
+        farm = Farm.all_farms.create(name="ATP", code="ATP")
+        for u, role in ((self.owner, ROLE_OWNER), (self.cashier, ROLE_CASHIER)):
+            Membership.objects.create(user=u, farm=farm, role=role)
+
+    def test_box_shows_only_on_the_launcher_with_a_demo_password(self):
+        from django.test import override_settings
+
+        with override_settings(GOTANI_LOCAL=True, DEMO_PASSWORD="demo-pw-1"):
+            page = self.client.get(reverse("login"))
+            self.assertContains(page, "Akun demo")
+            self.assertContains(page, 'data-demo-user="owner"')
+            self.assertContains(page, 'data-demo-user="cashier"')
+            self.assertNotContains(page, 'data-demo-user="worker"')  # no membership on the demo farm
+            self.assertContains(page, "demo-pw-1")
+            self.assertContains(page, "Reset-Password.bat")
+        for local, pw in ((False, "demo-pw-1"), (True, "")):
+            with override_settings(GOTANI_LOCAL=local, DEMO_PASSWORD=pw):
+                self.assertNotContains(self.client.get(reverse("login")), "Akun demo")
+
+    def test_no_box_without_the_demo_farm(self):
+        from django.test import override_settings
+
+        from core.models import Farm
+
+        Farm.all_farms.filter(code="ATP").update(code="XYZ")
+        with override_settings(GOTANI_LOCAL=True, DEMO_PASSWORD="demo-pw-1"):
+            self.assertNotContains(self.client.get(reverse("login")), "Akun demo")
+
+    def test_signed_in_user_skips_the_login_page(self):
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(reverse("login")).status_code, 302)

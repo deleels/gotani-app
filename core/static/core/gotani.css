@@ -182,6 +182,14 @@ html body:has(> .app-frame) { background: var(--canvas); }
 .app-login__error { margin-top: var(--space-6); }
 .app-login__fields { display: grid; gap: var(--space-5); margin-top: var(--space-8); }
 .app-login__foot { margin-top: var(--space-8); text-align: center; }
+.app-demo { margin-top: var(--space-6); padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface); }
+.app-demo__title { margin: 0; font-size: 14px; font-weight: 600; }
+.app-demo__sub, .app-demo__foot { margin: var(--space-1) 0 0; font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.app-demo__pw { font-weight: 600; color: var(--ink); user-select: all; }
+.app-demo__list { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.app-demo__row { width: 100%; min-height: 44px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--space-2) var(--space-3); border: 1px solid var(--divider); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.app-demo__row:hover { border-color: var(--focus); }
+.app-demo__row:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* ---- Shared components ---- */
 
@@ -645,6 +653,9 @@ a.app-chiplink:hover { border-color: var(--green-600); }
 .app-review__title { display: flex; align-items: center; font-weight: 500; }
 .app-value--late { color: var(--late-ink); }
 .app-rowform { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.app-steps { margin: var(--space-3) 0 var(--space-4); padding-left: 1.25rem; display: grid; gap: var(--space-1); font-size: 14px; line-height: 20px; }
+#satelit .app-rowform .app-field { flex: 1; min-width: 12rem; }
+#satelit > form + form { margin-top: var(--space-3); }
 .app-w-price { width: 8.5rem; }
 .app-w-kg { width: 5.5rem; }
 .app-fieldlabel { display: flex; flex-direction: column; }

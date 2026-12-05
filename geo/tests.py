@@ -413,9 +413,13 @@ class GeoViewTests(TestCase):
         self.client.force_login(self.worker)
         data = self.client.get(reverse("geo:polygon_data", args=[p.pk])).json()
         self.assertEqual(data["reason"], services.SAT_NO_KEY)
-        self.assertIn("data tidak tersedia", data["message"].lower())
-        self.assertIn("AGRO_API_KEY", data["message"])
+        self.assertIn("Pengaturan", data["message"])
+        self.assertNotIn("settings_url", data)  # only OWNER gets the link
         self.assertFalse(data["agro_enabled"])
+        self.client.force_login(self.owner)
+        data = self.client.get(reverse("geo:polygon_data", args=[p.pk])).json()
+        self.assertEqual(data["settings_url"], reverse("core:settings") + "?tab=satelit")
+        self.client.force_login(self.worker)
         self.assertEqual(self.client.get(reverse("geo:polygon_ndvi", args=[p.pk])).status_code, 404)
         self.assertEqual(data["soil"]["moisture"][0], {"depth": "0–1 cm", "value": 0.31})  # Soil without a key
         self.assertTrue(all("open-meteo" in c.args[0] for c in get.call_args_list))
@@ -619,3 +623,59 @@ class WeatherHistoryTests(TestCase):
         get.return_value = FakeResponse(status=500)
         self.assertIsNone(services.fetch_weather_history(-6.5, 106.7, 30))
         self.assertIsNone(services.fetch_weather_history(None, None, 30))
+
+
+@override_settings(AGRO_API_KEY="")
+class FarmAgroKeyTests(TestCase):
+    """Pengaturan → Satelit: the farm's own key, masked, OWNER only, checked once, never logged."""
+
+    def setUp(self):
+        cache.clear()
+        self.owner = make_user("owner", ROLE_OWNER)
+        self.manager = make_user("manager", ROLE_MANAGER)
+        self.polygon = services.create_polygon(self.owner, "Blok A", square())
+        FieldPolygon.objects.filter(pk=self.polygon.pk).update(agro_polygon_id="old-account")
+
+    @mock.patch("geo.services.requests.get")
+    def test_owner_saves_key_it_is_used_and_polygons_reregister(self, get):
+        from core.models import AuditLog
+
+        get.return_value = FakeResponse([])
+        self.client.force_login(self.owner)
+        key = "0123456789abcdef0123456789abcdef"
+        r = self.client.post(reverse("core:settings_agro_key"), {"agro_api_key": f" {key} "}, follow=True)
+        self.assertContains(r, "diterima Agromonitoring")
+        self.assertEqual(get.call_args.kwargs["params"], {"appid": key})
+        self.assertEqual(get_farm_profile().agro_api_key, key)
+        self.assertEqual(services.agro_key(), key)
+        self.polygon.refresh_from_db()
+        self.assertIsNone(self.polygon.agro_polygon_id)  # belonged to the old key's account
+        page = self.client.get(reverse("core:settings") + "?tab=satelit")
+        self.assertContains(page, "••••cdef")
+        self.assertNotContains(page, key)
+        log = AuditLog.objects.get(action="AGRO_KEY_SET")
+        self.assertNotIn(key, json.dumps([log.summary, log.before, log.after]))
+
+    @mock.patch("geo.services.requests.get")
+    def test_rejected_key_is_saved_with_a_warning(self, get):
+        get.return_value = FakeResponse(status=401)
+        self.client.force_login(self.owner)
+        r = self.client.post(reverse("core:settings_agro_key"), {"agro_api_key": "newkey123"}, follow=True)
+        self.assertContains(r, "menolaknya")
+        self.assertEqual(get_farm_profile().agro_api_key, "newkey123")
+
+    @mock.patch("geo.services.requests.get")
+    def test_remove_falls_back_to_the_env_key(self, get):
+        get.return_value = FakeResponse([])
+        self.client.force_login(self.owner)
+        self.client.post(reverse("core:settings_agro_key"), {"agro_api_key": "farmkey1"})
+        self.client.post(reverse("core:settings_agro_key"), {"remove": "1"})
+        self.assertEqual(get_farm_profile().agro_api_key, "")
+        with override_settings(AGRO_API_KEY="env-key"):
+            self.assertEqual(services.agro_key(), "env-key")
+        self.assertEqual(get.call_count, 1)  # removing makes no call
+
+    def test_only_owner(self):
+        self.client.force_login(self.manager)
+        self.assertEqual(self.client.post(reverse("core:settings_agro_key"), {"agro_api_key": "x"}).status_code, 403)
+        self.assertEqual(get_farm_profile().agro_api_key, "")
