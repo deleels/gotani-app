@@ -1,0 +1,26 @@
+{% extends "farm/_layout.html" %}
+{% load i18n %}
+{% load gotani ui %}
+{% block title %}{% translate "Stok Hasil Panen" %}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title=_("Stok Hasil Panen") subtitle=_("Stok per produk dari lot yang masih terbuka. Lot tertua dijual lebih dulu (FIFO).") %}
+<div class="gt-grid app-kpis">
+  {# A kg total across varieties means nothing; the page acts on products at or below their alert. #}
+  {% if alert_set %}{% with n=alert_set|stringformat:"d" %}{% blocktranslate asvar h %}dari {{ n }} produk yang punya batas{% endblocktranslate %}{% include "components/kpi.html" with stat=True featured=True label=_("Produk di bawah batas") value=low_count hint=h tip=_("Produk yang stoknya sama dengan atau di bawah batas peringatan. Atur batas di tab Harga.") %}{% endwith %}
+  {% else %}<div class="gt-callout app-section">{% icon "info" 18 %}<div><span class="gt-callout__title">{% translate "Belum ada batas stok menipis" %}</span><span class="gt-callout__body">{% translate "Atur batas per produk agar lonceng mengingatkan sebelum stok habis." %}</span>{% if roles.finance %}<a href="{% url 'farm:prices' %}" class="gt-btn gt-btn--outline gt-btn--sm app-empty__cta">{% translate "Atur batas di Harga" %}</a>{% endif %}</div></div>{% endif %}
+</div>
+<div class="gt-card app-tablecard">
+  <table class="gt-table">
+    <thead><tr><th>{% translate "Produk" %}</th><th class="num">{% translate "Stok (kg)" %}</th><th class="num">{% translate "Lot terbuka" %}</th><th class="num">{% translate "Umur lot tertua (hari)" %}</th><th></th></tr></thead>
+    <tbody>
+      {% for p in products %}
+      <tr><td class="app-strong">{{ p }} {% if p.low %}{% pill _("Stok menipis") tone="yellow" %}{% endif %}</td>
+        <td class="num">{{ p.kg|kg }}</td><td class="num">{{ p.open_lots }}</td><td class="num">{{ p.oldest_days|default_if_none:"-" }}</td>
+        <td class="num">{% if p.kg %}<a class="gt-btn gt-btn--outline gt-btn--sm" href="{% url 'farm:spoilage' %}?product={{ p.pk }}">{% translate "Catat susut" %}</a>{% endif %}</td></tr>
+      {% empty %}
+      <tr><td colspan="5" class="app-muted app-empty-cell">{% translate "Belum ada hasil panen. Produk muncul di sini setelah panen pertama dicatat." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

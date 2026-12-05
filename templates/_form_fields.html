@@ -1,0 +1,33 @@
+{% load ui %}{# Form fields (: password eye, a unit beside the number, selects get a prompt and the GoTani dropdown): label above (14px ink 500), app-field, help behind an info tip next to the label (user preference) and still tied with aria-describedby (Django adds it), errors under the field. #}
+{% if form.non_field_errors %}
+<div class="gt-callout gt-callout--danger mb-4" role="alert">{% icon "alert" 18 %}<div>{% for e in form.non_field_errors %}<span class="gt-callout__title">{{ e }}</span>{% endfor %}</div></div>
+{% endif %}
+<div class="grid gap-4 {{ cols|default:'sm:grid-cols-2' }}">
+{% for field in form %}
+  {% if field.is_hidden %}{{ field }}{% elif field.field.joined_into %}{# drawn next to its number #}{% else %}
+  <div class="app-formrow{% if field.widget_type == 'textarea' or field.name == 'notes' or field.widget_type == 'checkboxselectmultiple' or field.widget_type == 'radioselect' %} sm:col-span-full{% endif %}{% if field.errors %} app-formrow--error{% endif %}"{% if field.field.show_when %} data-show-when="{{ field.field.show_when }}"{% endif %}>
+    {% if field.widget_type == 'checkbox' %}
+      <label class="gt-check" for="{{ field.id_for_label }}">{{ field }}<span><span class="gt-check__title">{{ field.label }}{% if field.field.required %} <span class="app-req" aria-hidden="true">*</span>{% endif %}</span>{% if field.help_text %}<span class="gt-check__desc" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}</span></label>
+    {% elif field.widget_type == 'checkboxselectmultiple' %}
+      <fieldset><legend class="app-label app-labelrow">{{ field.label }}{% if field.field.required %} <span class="app-req" aria-hidden="true">*</span>{% endif %}{% if field.help_text %}{% info_tip field.help_text %}{% endif %}</legend>
+        {% for opt in field %}<label class="gt-check" for="{{ opt.id_for_label }}">{{ opt.tag }}<span class="gt-check__title">{{ opt.choice_label }}</span></label>{% endfor %}
+      </fieldset>
+      {% if field.help_text %}<span class="sr-only" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}
+    {% elif field.widget_type == 'radioselect' and field.field.choices|length <= 4 %}
+      <fieldset><legend class="app-label app-labelrow">{{ field.label }}{% if field.field.required %} <span class="app-req" aria-hidden="true">*</span>{% endif %}{% if field.help_text %}{% info_tip field.help_text %}{% endif %}</legend>
+        <div class="app-radios">{% for opt in field %}<label class="gt-radio" for="{{ opt.id_for_label }}">{{ opt.tag }}<span class="gt-radio__body"><span class="gt-radio__title">{{ opt.choice_label }}{% if field.field.beta_choice and opt.data.value == field.field.beta_choice %} {% include "components/beta_pill.html" %}{% endif %}</span></span></label>{% endfor %}</div>
+      </fieldset>
+      {% if field.help_text %}<span class="sr-only" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}
+    {% else %}
+      <div class="app-labelrow"><label class="app-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="app-req" aria-hidden="true">*</span>{% endif %}</label>{% if field.help_text %}{% info_tip field.help_text %}{% endif %}</div>
+      {% if field.widget_type == 'password' %}<div class="app-field-wrap">{{ field }}{% pw_toggle %}</div>
+      {% elif field.field.unit_field %}{% with u=form|boundfield:field.field.unit_field %}<div class="app-joined">{{ field }}{{ u }}</div>{% for e in u.errors %}<p class="app-error">{{ e }}</p>{% endfor %}{% endwith %}
+      {% elif field.field.suffix %}<span class="app-unit" data-unit="{{ field.field.suffix }}">{{ field }}</span>
+      {% else %}{{ field }}{% endif %}
+      {% if field.help_text %}<span class="sr-only" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}
+    {% endif %}
+    {% for e in field.errors %}<p class="app-error">{{ e }}</p>{% endfor %}
+  </div>
+  {% endif %}
+{% endfor %}
+</div>

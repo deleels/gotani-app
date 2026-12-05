@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load ui gotani %}
+{% block title %}{{ invoice }}{% endblock %}
+{% block content %}
+{# Invoice detail: head with status + actions, issue callout for drafts, metrics, lines table, totals kv, payments, history feed. Posted field names unchanged. #}
+<div class="gt-pagehead app-pagehead--sm">
+  <div class="app-pagehead__text">
+    <a href="{% url 'invoicing:invoices' %}" class="app-back">{% icon "chevron-left" 16 %} {% translate "Invoice" %}</a>
+    <h1 class="app-pagehead__title"><span class="app-mono-head">{{ invoice }}</span> {% pill invoice.pay_label invoice.pill_key %}</h1>
+    <p><a class="app-link--plain" href="{% url 'invoicing:buyer_detail' invoice.buyer_id %}">{{ invoice.buyer }}</a>{% if invoice.issue_date %} {% translate "· terbit" %} {{ invoice.issue_date|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
+  </div>
+  <div class="gt-pagehead__actions">
+    {% if invoice.status == 'DRAFT' %}
+      <a href="{% url 'invoicing:invoice_edit' invoice.pk %}" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Ubah" %}</a>
+      <form method="post" action="{% url 'invoicing:invoice_action' invoice.pk 'delete' %}" data-confirm-title="{% translate 'Hapus draf?' %}" data-confirm="{% translate 'Draf ini belum memotong stok dan akan dihapus permanen.' %}" data-confirm-action="{% translate 'Hapus draf' %}" data-confirm-danger>{% csrf_token %}<button class="gt-btn gt-btn--ghost gt-btn--md app-text-danger">{% translate "Hapus" %}</button></form>
+    {% elif invoice.status == 'ISSUED' %}
+      {# The everyday actions first, the primary one last; voiding (rare, irreversible) sits behind the ⋯ menu. #}
+      <a href="{% url 'invoicing:invoice_print' invoice.pk %}" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Cetak" %}</a>
+      {% if outstanding %}<a href="{% url 'invoicing:buyer_payment_new' invoice.buyer_id %}?invoice={{ invoice.pk }}" class="gt-btn gt-btn--primary gt-btn--md">{% translate "Catat bayar" %}</a>{% endif %}
+      <div class="relative" x-data="{ open: false }" @click.outside="open=false" @keydown.escape="open=false">
+        <button type="button" class="gt-iconbtn gt-iconbtn--md" @click="open=!open" :aria-expanded="open" aria-haspopup="menu" aria-label="{% translate 'Tindakan lain' %}">{% icon "dots" 20 "gt-ico" %}</button>
+        <div x-show="open" x-cloak class="app-menu" role="menu">
+          <form method="post" action="{% url 'invoicing:invoice_action' invoice.pk 'void' %}" {% void_confirm _("Batalkan invoice?") _("Stok dikembalikan ke lot asal dan pembayaran yang sudah dialokasikan menjadi kredit pembeli. Tidak bisa dibatalkan.") _("Batalkan invoice") 2 %}>{% csrf_token %}
+            <button class="gt-row app-menu__item app-menu__item--danger" role="menuitem"><span class="gt-row__lead">{% icon "x" 18 "gt-ico" %}</span><span class="gt-row__title">{% translate "Batalkan invoice" %}</span></button></form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if invoice.status == 'DRAFT' %}
+{% blocktranslate asvar t_data_confirm_title_9 with v1=invoice.buyer %}Terbitkan invoice untuk {{ v1 }}?{% endblocktranslate %}{% blocktranslate asvar t_data_confirm_10 with v1=invoice.total_idr|rupiah v2=invoice.lines.count %}Total {{ v1 }} untuk {{ v2 }} baris produk. Stok dipotong FIFO dari lot terlama dan nomor invoice diberikan. Setelah terbit, invoice tidak bisa diubah, hanya bisa dibatalkan.{% endblocktranslate %}<form method="post" action="{% url 'invoicing:invoice_action' invoice.pk 'issue' %}"
+      data-confirm-title="{{ t_data_confirm_title_9 }}" data-confirm-level="2" data-confirm-farm data-confirm-action="{% translate 'Terbitkan' %}"
+      data-confirm="{{ t_data_confirm_10 }}"
+      class="gt-callout gt-callout--on-white app-issue">{% csrf_token %}
+  {% icon "info" 18 %}
+  <div class="app-issue__body">
+    <span class="gt-callout__title">{% translate "Siap diterbitkan?" %} {% info_tip _("Menerbitkan memberi nomor, memotong stok FIFO dari lot terlama, dan mengunci harga & pajak.") %}</span>
+    <div class="app-issue__fields">
+      <label><span class="app-label">{{ issue_form.issue_date.label }}</span>{{ issue_form.issue_date }}</label>
+      <label><span class="app-labelrow"><span class="app-label">{{ issue_form.due_date.label }}</span>{% with t=invoice.buyer.payment_terms_days|stringformat:"d" %}{% blocktranslate asvar tip_terms %}Termin pembeli: {{ t }} hari.{% endblocktranslate %}{% info_tip tip_terms %}{% endwith %}</span>{{ issue_form.due_date }}</label>
+      <button class="gt-btn gt-btn--solid gt-btn--md">{% translate "Terbitkan" %}</button>
+    </div>
+  </div>
+</form>
+{% endif %}
+
+{% if invoice.status == 'ISSUED' %}
+<div class="gt-grid app-kpis">
+  {% include "components/kpi.html" with stat=True featured=True label=_("Total") value=invoice.total_idr|rupiah %}
+  {% include "components/kpi.html" with stat=True label=_("Dibayar") value=paid|rupiah %}
+  {% if outstanding %}{% include "components/kpi.html" with stat=True label=_("Sisa tagihan") value=outstanding|rupiah tone="danger" %}{% else %}{% include "components/kpi.html" with stat=True label=_("Sisa tagihan") value=outstanding|rupiah %}{% endif %}
+  {% include "components/kpi.html" with stat=True compact=True label=_("Jatuh tempo") value=invoice.due_date|date:"SHORT_DATE_FORMAT" %}
+</div>
+{% endif %}
+
+<div class="app-split">
+  <section class="gt-card" aria-labelledby="h-lines">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-lines">{% translate "Baris produk" %}</h2></div>
+    <div class="app-table-wrap">
+    <table class="gt-table">
+      <thead><tr><th>{% translate "Produk" %}</th><th class="num">{% translate "Kg" %}</th><th class="num">{% translate "Harga/kg" %}</th><th class="num">{% translate "Diskon" %}</th><th class="num">{% translate "Subtotal" %}</th></tr></thead>
+      <tbody>
+      {% for ln in invoice.lines.all %}
+        <tr>
+          <td><b>{{ ln.product }}</b>
+            {% for a in ln.allocations.all %}
+            <span class="app-sub">{{ a.qty_kg|kg }} {% translate "kg dari LOT-" %}{{ a.lot_id }} {% translate "· panen" %} {{ a.lot.harvested_at|date:"MONTH_DAY_FORMAT" }} · {{ a.lot.harvest_batch.cycle.element }} {% translate "· HPP" %} {{ a.unit_cogs_idr|rupiah }}{% translate "/kg ·" %} <a class="app-link" href="{% url 'reports:trace_cycle' a.lot.harvest_batch.cycle_id %}">{% translate "telusuri" %}</a></span>
+            {% endfor %}
+          </td>
+          <td class="num">{{ ln.qty_kg|kg }}</td>
+          <td class="num">{{ ln.unit_price_idr|rupiah }}</td>
+          <td class="num">{% if ln.discount_share_idr %}− {{ ln.discount_share_idr|rupiah }}{% else %}-{% endif %}</td>
+          <td class="num"><b>{{ ln.line_subtotal_idr|rupiah }}</b></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if invoice.ships_elsewhere %}<p class="app-muted app-note"><span class="app-strong">{% translate "Dikirim ke" %}:</span> {{ invoice.ship_to_address }}</p>{% endif %}
+    {% if invoice.notes %}<p class="app-muted app-note">{{ invoice.notes }}</p>{% endif %}
+  </section>
+
+  <aside class="app-side">
+    {% if invoice.needs_meterai and invoice.status != 'VOID' %}
+    <div class="gt-callout gt-callout--warning">{% icon "alert" 18 %}<div><span class="gt-callout__title">{% translate "Bea meterai Rp10.000" %}</span><span class="gt-callout__body">{% translate "Invoice ini mencatat pembayaran diterima di atas Rp5.000.000. Jika dicetak dan diserahkan sebagai bukti pembayaran, tempel meterai (atau e-meterai). Tagihan yang belum dibayar tidak perlu meterai." %}</span></div></div>
+    {% endif %}
+    <section class="gt-card" aria-labelledby="h-sum">
+      <div class="gt-card__head"><h2 class="gt-card__title" id="h-sum">{% translate "Ringkasan" %}</h2></div>
+      <dl class="gt-kv app-kv-total">
+        <div><dt>{% translate "Subtotal" %}</dt><dd>{{ invoice.subtotal_idr|rupiah }}</dd></div>
+        {% if invoice.discount_idr %}<div><dt>{% translate "Diskon" %}{% if invoice.discount_type == 'PERCENT' %} ({{ invoice.discount_value|pct:"auto" }}){% endif %}</dt><dd>− {{ invoice.discount_idr|rupiah }}</dd></div>{% endif %}
+        {% if invoice.shipping_idr %}<div><dt>{% translate "Ongkos kirim" %}</dt><dd>{{ invoice.shipping_idr|rupiah }}</dd></div>{% endif %}
+        {% if invoice.status == 'ISSUED' %}<div><dt>{% translate "HPP" %} {% info_tip _("Harga pokok dari lot yang dipotong saat terbit.") %}</dt><dd>{{ invoice.total_cogs_idr|rupiah }}</dd></div>{% endif %}
+        <div><dt>{% translate "Total" %}</dt><dd>{{ invoice.total_idr|rupiah }}</dd></div>
+      </dl>
+      {% if invoice.status == 'ISSUED' and outstanding and credit %}
+      <div class="gt-callout gt-callout--success">{% icon "check" 18 %}<div><span class="gt-callout__title">{% translate "Kredit" %} {{ credit|rupiah }} {% translate "tersedia" %}</span><a class="gt-btn gt-btn--outline gt-btn--sm app-empty__cta" href="{% url 'invoicing:buyer_detail' invoice.buyer_id %}">{% translate "Pakai kredit" %}</a></div></div>
+      {% endif %}
+    </section>
+
+    {% if invoice.allocations.all %}
+    <section class="gt-card" aria-labelledby="h-pay">
+      <div class="gt-card__head"><h2 class="gt-card__title" id="h-pay">{% translate "Pembayaran" %}</h2></div>
+      <ul class="gt-list gt-list--divided">
+      {% for a in invoice.allocations.all %}
+        <li class="gt-row">
+          <span class="gt-row__body"><span class="gt-row__title">{{ a.amount_idr|rupiah }}</span><span class="app-row__meta">{{ a.payment.paid_on|date:"SHORT_DATE_FORMAT" }} · {{ a.payment.get_method_display }}</span></span>
+          {% if invoice.status == 'ISSUED' %}<span class="gt-row__trail">{% blocktranslate asvar t_data_confirm_11 with v1=a.amount_idr|rupiah v2=invoice v3=invoice.buyer %}{{ v1 }} dilepas dari {{ v2 }} dan kembali menjadi kredit {{ v3 }}. Status pembayaran invoice ikut berubah.{% endblocktranslate %}<form method="post" action="{% url 'invoicing:allocation_remove' a.pk %}" data-confirm-title="{% translate 'Lepas pembayaran ini?' %}" data-confirm="{{ t_data_confirm_11 }}" data-confirm-action="{% translate 'Lepas pembayaran' %}" data-confirm-reason="Alasan">{% csrf_token %}<button class="gt-btn gt-btn--outline-danger gt-btn--sm">{% translate "Lepas" %}</button></form></span>{% endif %}
+        </li>
+      {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    <section class="gt-card" aria-labelledby="h-hist">
+      <div class="gt-card__head"><h2 class="gt-card__title" id="h-hist">{% translate "Riwayat" %}</h2></div>
+      <ul class="gt-list app-history">
+        <li class="gt-row"><span class="gt-row__lead"><i class="gt-dot gt-dot--muted"></i></span><span class="gt-row__body"><span class="gt-row__title">{% translate "Dibuat" %}</span><span class="app-row__meta">{{ invoice.created_at|date:"SHORT_DATETIME_FORMAT" }} · {{ invoice.created_by|person }}</span></span></li>
+        {% if invoice.issued_at %}<li class="gt-row"><span class="gt-row__lead"><i class="gt-dot"></i></span><span class="gt-row__body"><span class="gt-row__title">{% translate "Terbit" %}</span><span class="app-row__meta">{{ invoice.issued_at|date:"SHORT_DATETIME_FORMAT" }} · {{ invoice.issued_by|person }}</span></span></li>{% endif %}
+        {% if invoice.voided_at %}<li class="gt-row"><span class="gt-row__lead"><i class="gt-dot gt-dot--danger"></i></span><span class="gt-row__body"><span class="gt-row__title app-value--danger">{% translate "Dibatalkan" %}</span><span class="app-row__meta">{{ invoice.voided_at|date:"SHORT_DATETIME_FORMAT" }} · {{ invoice.voided_by|person }}</span></span></li>{% endif %}
+      </ul>
+    </section>
+  </aside>
+</div>
+{% endblock %}

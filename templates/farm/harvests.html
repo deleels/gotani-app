@@ -1,0 +1,69 @@
+{% extends "farm/_layout.html" %}
+{% load i18n %}
+{% load gotani ui %}
+{% block title %}{% translate "Panen" %}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title=_("Panen") subtitle=_("Setiap panen dipilah menjadi Grade A dan Grade B; tiap grade menjadi lot stok dengan HPP-nya sendiri.") %}
+<div class="gt-grid app-kpis">
+  {% include "components/kpi.html" with stat=True label=_("Panen bulan ini") value=kpi.n %}
+  {% with v=kpi.high|kg|add:" kg" %}{% include "components/kpi.html" with stat=True label=_("Grade A") value=v %}{% endwith %}
+  {% with v=kpi.low|kg|add:" kg" loss=kpi.loss|kg %}{% blocktranslate asvar h %}{{ loss }} kg susut panen{% endblocktranslate %}{% include "components/kpi.html" with stat=True label=_("Grade B") value=v hint=h %}{% endwith %}
+  {% include "components/kpi.html" with stat=True label=_("Siap panen") value=kpi.harvesting tip=_("Siklus yang sedang di tahap Panen.") %}
+</div>
+<div class="app-split app-split--rev">
+  <aside class="gt-card app-split__sticky">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Catat panen" %} {% info_tip _("Batch tidak bisa diubah setelah disimpan; hapus dan catat ulang selama belum ada penjualan atau susut.") %}</h2></div>
+    {% if form.fields.cycle.queryset.exists %}
+    <form method="post" class="app-stackform">{% csrf_token %}
+      {% include "_form_fields.html" with cols="grid-cols-1" %}
+      {% if review %}
+      <input type="hidden" name="review_sig" value="{{ review_sig }}">
+      <div class="app-review" data-harvest-review>
+        <span class="app-review__title">{% translate "Tinjau sebelum menyimpan" %}{% if my_farms|length > 1 %} ({{ farm_profile.name }}){% endif %} {% info_tip _("Mengubah angka di atas memerlukan tinjauan ulang.") %}</span>
+        <dl class="gt-kv gt-kv--compact">
+          <div><dt>{% translate "Siap jual (Grade A + B)" %}</dt><dd>{{ review.sellable_kg|kg }} kg</dd></div>
+          {% if review.expected_kg %}<div><dt>{% translate "Total siklus setelah ini" %}</dt><dd>{{ review.actual_after_kg|kg }} / {{ review.expected_kg|kg }} {% translate "kg (" %}{{ review.pct_after|pct }})</dd></div>
+          {% else %}<div><dt>{% translate "Total siklus setelah ini" %}</dt><dd>{{ review.actual_after_kg|kg }} kg <span class="app-row__meta">{% translate "(tanpa perkiraan)" %}</span></dd></div>{% endif %}
+          {% if review.batch_avg_kg %}<div><dt>{% translate "Rata-rata batch sebelumnya" %}</dt><dd>{{ review.batch_avg_kg|kg }} kg</dd></div>{% endif %}
+          {% if roles.finance %}
+          <div><dt>{% translate "Biaya yang diserap" %}</dt><dd>{{ review.pool_idr|rupiah }} <span class="app-row__meta">({{ review.expenses }} {% translate "biaya)" %}</span></dd></div>
+          <div><dt>{% translate "HPP/kg Grade A · B" %}</dt><dd>{{ review.unit_cogs_high|rupiah }} · {% if review.low_kg %}{{ review.unit_cogs_low|rupiah }}{% else %}-{% endif %}</dd></div>
+          {% endif %}
+        </dl>
+        {% for w in review.warnings %}<div class="gt-callout gt-callout--warning gt-callout--raised">{% icon "alert" 18 %}<div><span class="gt-callout__title">{{ w }}</span></div></div>{% endfor %}
+      </div>
+      <button class="gt-btn gt-btn--solid gt-btn--md gt-btn--block"
+              {% if review.warnings %}data-confirm-title="{% translate 'Simpan panen dengan peringatan?' %}" data-confirm="{{ review.warnings|join:' ' }}" data-confirm-action="{% translate 'Simpan panen' %}" data-confirm-level="2" data-confirm-farm{% endif %}>{% translate "Simpan panen" %}</button>
+      {% else %}
+      <button class="gt-btn gt-btn--solid gt-btn--md gt-btn--block">{% translate "Tinjau panen" %}</button>
+      {% endif %}
+    </form>
+    {% else %}
+    <p class="app-muted">{% translate "Tidak ada siklus di tahap Panen. Majukan tahap siklus terlebih dahulu." %}</p>
+    {% endif %}
+  </aside>
+  <section class="gt-card app-tablecard">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Batch panen" %}</h2></div>
+    <div>
+      <table class="gt-table">
+        {# Five columns with stacked details, so the table fits its card without a side scrollbar. #}
+        <thead><tr><th>{% translate "Batch" %}</th><th>{% translate "Siklus" %}</th><th class="num">{% translate "Hasil" %}</th>{% if roles.finance %}<th class="num">{% translate "Biaya terserap" %}</th><th></th>{% endif %}</tr></thead>
+        <tbody>
+        {% for b in batches %}
+          <tr>
+            <td><b>#{{ b.pk }}</b><span class="app-cellsub"><span class="whitespace-nowrap">{{ b.harvested_at|date:"SHORT_DATE_FORMAT" }}</span> {{ b.harvested_at|date:"TIME_FORMAT" }}</span></td>
+            <td><a class="app-link--plain" href="{% url 'farm:cycle_detail' b.cycle_id %}">{{ b.cycle.variety }} @ {{ b.cycle.element }}</a></td>
+            <td class="num"><span class="whitespace-nowrap">{% translate "Grade A" %} {{ b.high_quality_kg|kg }} kg</span><span class="app-cellsub"><span class="whitespace-nowrap">{% translate "Grade B" %} {{ b.low_quality_kg|kg }} kg</span> · <span class="whitespace-nowrap">{% translate "Susut" %} {{ b.harvest_loss_kg|kg }} kg</span></span></td>
+            {% if roles.finance %}
+            <td class="num"><span class="whitespace-nowrap">{{ b.absorbed_cost_idr|rupiah }}</span><span class="app-cellsub">HPP/kg <span class="whitespace-nowrap">H {{ b.unit_cogs_high_idr|rupiah }}</span> · <span class="whitespace-nowrap">L {{ b.unit_cogs_low_idr|rupiah }}</span></span></td>
+            <td class="num">{% blocktranslate asvar t_data_confirm_title_3 with v1=b.pk %}Hapus batch panen #{{ v1 }}?{% endblocktranslate %}<form method="post" action="{% url 'farm:harvest_delete' b.pk %}" data-confirm-title="{{ t_data_confirm_title_3 }}" data-confirm="{% translate 'Lot dan stoknya dihapus, dan biaya yang terserap kembali ke kumpulan biaya siklus. Hanya bisa selama lot belum terjual atau susut.' %}" data-confirm-action="{% translate 'Hapus batch' %}" data-confirm-level="2" data-confirm-danger>{% csrf_token %}<button class="gt-iconbtn gt-iconbtn--sm app-iconbtn--danger" aria-label="{{ t_data_confirm_title_3 }}" title="{% translate "Hapus" %}">{% icon "trash" 16 %}</button></form></td>
+            {% endif %}
+          </tr>
+        {% empty %}<tr><td colspan="5" class="app-empty-cell app-muted">{% translate "Belum ada panen." %}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      {% include "components/pagination.html" %}
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Percobaan" %}{% endblock %}
+{% block content %}
+{# Every trial of the farm: progress of the latest round and what it found, one card per trial. #}
+<div class="gt-pagehead">
+  <div class="app-pagehead__text">
+    <h1 class="app-pagehead__title">{% translate "Percobaan" %} {% include "components/beta_pill.html" %} {% info_tip _("Bandingkan perlakuan dengan pengukuran tanaman contoh. Sidik ragam dan uji DMRT 5% dihitung otomatis dari data tiap pengukuran.") %}</h1>
+  </div>
+  <div class="gt-pagehead__actions">
+    <a href="{% url 'farm:trial_variables' %}" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Variabel pengukuran" %}</a>
+    {% if roles.finance %}
+    <span class="relative" x-data="{open:false}" @click.outside="open=false" @keydown.escape="open=false">
+      <button type="button" @click="open=!open" :aria-expanded="open" aria-haspopup="menu" class="gt-btn gt-btn--primary gt-btn--md">{% icon "plus" 16 %} {% translate "Buat percobaan" %} {% icon "chevron" 16 %}</button>
+      <div x-show="open" x-cloak class="app-menu app-menu--wide" role="menu">
+        <p class="app-menu__meta">{% translate "Pilih siklus tempat percobaan berjalan" %}</p>
+        {% for c in free_cycles %}<a href="{% url 'farm:trial_create' c.pk %}" class="gt-row app-menu__item" role="menuitem"><span class="gt-row__body"><span class="gt-row__title">{{ c.variety }}</span><span class="app-row__meta">{{ c.element }}</span></span></a>
+        {% empty %}<p class="app-muted app-menu__meta">{% translate "Semua siklus aktif sudah punya percobaan. Mulai siklus baru dulu." %}</p>{% endfor %}
+      </div>
+    </span>
+    {% endif %}
+  </div>
+</div>
+
+<div class="gt-card">
+  <div class="app-toolbar">{% include "components/tabs.html" with tabs_label=_("Status percobaan") %}</div>
+  <div class="app-trials">
+  {% for o in cards %}
+    <article class="app-trial">
+      <div class="app-trial__head">
+        <a href="{% url 'farm:trial_detail' o.trial.pk %}" class="app-trial__title app-link--plain">{{ o.trial.title }}</a>
+        <span class="app-row__meta">{{ o.trial.cycle.variety }} · {{ o.trial.cycle.element }}</span>
+      </div>
+      <dl class="app-trial__facts">
+        <div><dt>{% translate "Rancangan" %}</dt><dd>{{ o.trial.design }} · {{ o.treatments }} × {{ o.trial.replicates }}</dd></div>
+        <div><dt>{% translate "Petak" %}</dt><dd>{{ o.plots }}</dd></div>
+        <div><dt>{% translate "Umur" %}</dt><dd>{{ o.mst }} MST</dd></div>
+        <div><dt>{% translate "Pengukuran" %}</dt><dd>{{ o.rounds }}</dd></div>
+      </dl>
+      {% if o.last %}
+      <p class="app-trial__last">{% translate "Terakhir" %} {{ o.last.observed_on|date:"SHORT_DATE_FORMAT" }} · {{ o.last.mst }} MST{% if o.filled_pct is not None %} · {% blocktranslate with pct=o.filled_pct %}{{ pct }}% terisi{% endblocktranslate %}{% endif %}</p>
+      {% if o.filled_pct is not None %}<span class="gt-seg app-trial__seg" aria-hidden="true"><i class="ok" style="flex: 0 0 {% if o.filled_pct > 100 %}100{% else %}{{ o.filled_pct|stringformat:'.1f' }}{% endif %}%"></i>{% if o.filled_pct < 100 %}<i class="todo"></i>{% endif %}</span>{% endif %}
+      {% include "farm/_trial_findings.html" %}
+      {% else %}<p class="app-muted">{% translate "Belum ada pengukuran. Buat pengukuran pertama dari halaman percobaan." %}</p>{% endif %}
+      <div class="app-trial__actions">
+        {% if o.last and o.filled_pct is not None and o.filled_pct < 100 %}<a href="{% url 'farm:trial_entry' o.trial.pk o.last.pk %}" class="gt-btn gt-btn--solid gt-btn--sm">{% translate "Lanjutkan pencatatan" %}</a>
+        {% elif o.active %}<a href="{% url 'farm:trial_detail' o.trial.pk %}" class="gt-btn gt-btn--solid gt-btn--sm">{% translate "Catat pengukuran" %}</a>{% endif %}
+        <a href="{% url 'farm:trial_detail' o.trial.pk %}?tab=data" class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Sidik ragam" %}</a>
+        <a href="{% url 'farm:trial_detail' o.trial.pk %}?tab=grafik" class="gt-btn gt-btn--ghost gt-btn--sm">{% translate "Grafik" %}</a>
+      </div>
+    </article>
+  {% empty %}
+    <div class="gt-callout app-empty"><div><span class="gt-callout__title">{% if tab == "selesai" %}{% translate "Belum ada percobaan selesai." %}{% else %}{% translate "Belum ada percobaan berjalan." %}{% endif %}</span><span class="gt-callout__body">{% translate "Percobaan berjalan di dalam satu siklus: tentukan faktor, taraf, ulangan, dan tanaman contoh, lalu catat pengukuran tiap minggu." %}</span></div></div>
+  {% endfor %}
+  </div>
+</div>
+{% endblock %}

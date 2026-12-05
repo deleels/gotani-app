@@ -1,0 +1,27 @@
+{% load i18n %}{% load ui %}{# Pagination footer. Needs `page` from core.pagination.paginate. Sits in the table card's foot. #}
+{% if page %}
+<div class="gt-card__foot app-pager no-print">
+  <form method="get" class="app-pager__per">
+    {% for key, values in request.GET.lists %}{% if key != 'per' and key != 'page' %}{% for v in values %}<input type="hidden" name="{{ key }}" value="{{ v }}">{% endfor %}{% endif %}{% endfor %}
+    <label for="pager-per">{% translate "Baris per halaman" %}</label>
+    <select id="pager-per" name="per" onchange="this.form.submit()" class="app-field app-field--sm app-field--auto">
+      {% for s in page.page_sizes %}<option value="{{ s }}" {% if s == page.per %}selected{% endif %}>{{ s }}</option>{% endfor %}
+    </select>
+  </form>
+  <div class="app-pager__nav">
+    <span>{% translate "Halaman" %} {{ page.number }} {% translate "dari" %} {{ page.paginator.num_pages }}</span>
+    <div class="app-pager__btns">
+      {% with qs=page.querystring %}
+      {% if page.has_previous %}
+        <a class="gt-iconbtn gt-iconbtn--sm gt-iconbtn--outline" href="?{% if qs %}{{ qs }}&{% endif %}page=1" aria-label="{% translate 'Halaman pertama' %}">«</a>
+        <a class="gt-iconbtn gt-iconbtn--sm gt-iconbtn--outline" href="?{% if qs %}{{ qs }}&{% endif %}page={{ page.previous_page_number }}" aria-label="{% translate 'Sebelumnya' %}">‹</a>
+      {% else %}<span class="gt-iconbtn gt-iconbtn--sm gt-iconbtn--outline app-disabled" aria-disabled="true" aria-label="{% translate 'Halaman pertama' %}">«</span><span class="gt-iconbtn gt-iconbtn--sm gt-iconbtn--outline app-disabled" aria-disabled="true" aria-label="{% translate 'Sebelumnya' %}">‹</span>{% endif %}
+      {% if page.has_next %}
+        <a class="gt-iconbtn gt-iconbtn--sm gt-iconbtn--outline" href="?{% if qs %}{{ qs }}&{% endif %}page={{ page.next_page_number }}" aria-label="{% translate 'Berikutnya' %}">›</a>
+        <a class="gt-iconbtn gt-iconbtn--sm gt-iconbtn--outline" href="?{% if qs %}{{ qs }}&{% endif %}page={{ page.paginator.num_pages }}" aria-label="{% translate 'Halaman terakhir' %}">»</a>
+      {% else %}<span class="gt-iconbtn gt-iconbtn--sm gt-iconbtn--outline app-disabled" aria-disabled="true" aria-label="{% translate 'Berikutnya' %}">›</span><span class="gt-iconbtn gt-iconbtn--sm gt-iconbtn--outline app-disabled" aria-disabled="true" aria-label="{% translate 'Halaman terakhir' %}">»</span>{% endif %}
+      {% endwith %}
+    </div>
+  </div>
+</div>
+{% endif %}

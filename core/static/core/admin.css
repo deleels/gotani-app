@@ -1,0 +1,114 @@
+/* GoTani look for the Django admin. Loaded after admin/css/base.css by templates/admin/base_site.html;
+ maps Django's own CSS variables onto the design-system tokens, then rounds and softens the main pieces. */
+html[data-theme="light"], :root {
+  --primary: var(--green-700);
+  --secondary: var(--green-800);
+  --accent: var(--green-100);
+  --primary-fg: #fff;
+  --body-fg: var(--ink);
+  --body-bg: var(--surface-raised);
+  --body-quiet-color: var(--ink-muted);
+  --body-loud-color: var(--ink);
+  --header-color: var(--green-100);
+  --header-branding-color: #fff;
+  --header-bg: var(--green-800);
+  --header-link-color: #fff;
+  --breadcrumbs-fg: var(--green-800);
+  --breadcrumbs-link-fg: var(--green-700);
+  --breadcrumbs-bg: var(--green-100);
+  --link-fg: var(--green-700);
+  --link-hover-color: var(--green-900);
+  --link-selected-fg: var(--green-800);
+  --hairline-color: var(--divider);
+  --border-color: var(--divider);
+  --error-fg: var(--danger);
+  --message-success-bg: var(--green-100);
+  --message-warning-bg: var(--warning-bg);
+  --darkened-bg: var(--surface);
+  --selected-bg: var(--green-100);
+  --selected-row: #f3faf5;
+  --button-fg: #fff;
+  --button-bg: var(--green-700);
+  --button-hover-bg: var(--green-800);
+  --default-button-bg: var(--green-800);
+  --default-button-hover-bg: var(--green-900);
+  --close-button-bg: var(--ink-muted);
+  --close-button-hover-bg: var(--ink);
+  --delete-button-bg: var(--danger);
+  --object-tools-bg: var(--green-700);
+  --object-tools-hover-bg: var(--green-800);
+  --font-family-primary: var(--font-sans);
+}
+
+body { font-family: var(--font-sans); background: var(--darkened-bg); -webkit-font-smoothing: antialiased; }
+#header { padding: 14px 32px; box-shadow: 0 1px 0 rgb(0 0 0 / .08); }
+#site-name a.gt-admin-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; letter-spacing: -.01em; }
+#site-name a.gt-admin-brand img { border-radius: 8px; background: #fff; }
+#site-name a.gt-admin-brand span { font-weight: 400; opacity: .7; }
+#user-tools { font-size: 12px; letter-spacing: 0; text-transform: none; }
+.gt-admin-back { color: var(--green-100) !important; font-size: 13px; margin-right: 16px; }
+div.breadcrumbs { padding: 12px 32px; font-size: 13px; border-bottom: 1px solid var(--divider); }
+#content { padding: 24px 32px; }
+h1 { font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+
+/* Cards: modules, change list, fieldsets. */
+.module, #changelist .changelist-form-container, .inline-group, #changelist-filter, .dashboard .module {
+  background: var(--body-bg); border-radius: var(--radius-lg, 20px); border: 1px solid var(--divider); overflow: hidden; }
+.module h2, .module caption, .inline-group h2 { background: var(--green-800); font-weight: 600; font-size: 13px; letter-spacing: .02em;
+  text-transform: none; padding: 10px 16px; }
+.module h2 a, .module caption a { color: #fff; }
+fieldset.module { padding: 0; margin-bottom: 20px; }
+.form-row { padding: 12px 16px; }
+#changelist .changelist-form-container { border: 0; }
+#changelist #toolbar { background: var(--body-bg); border-radius: var(--radius-md, 14px); border: 1px solid var(--divider); padding: 10px 12px; margin-bottom: 12px; }
+#changelist-filter { border-radius: var(--radius-lg, 20px); }
+#changelist-filter h2 { background: var(--green-800); color: #fff; border-radius: 0; }
+#changelist-filter h3 { font-weight: 600; }
+#changelist-filter li.selected a { color: var(--green-700); }
+.paginator { border-top: 1px solid var(--divider); padding: 12px 16px; }
+
+/* Tables. */
+thead th, tfoot td, .module table thead th { background: var(--darkened-bg); color: var(--ink-muted); font-weight: 500; text-transform: none; font-size: 12px; }
+td, th { border-bottom-color: var(--divider); padding: 10px 12px; }
+tr:nth-child(even) td { background: transparent; }
+#result_list tbody tr:hover td, #result_list tbody tr:hover th { background: var(--selected-row); }
+
+/* Fields. */
+input[type=text], input[type=password], input[type=email], input[type=url], input[type=number], input[type=tel], input[type=search],
+textarea, select, .vTextField {
+  border: 1px solid var(--outline, #d6d3d1); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 14px; background: var(--body-bg); color: var(--ink); }
+select { padding-right: 28px; height: auto; }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--focus, var(--green-400)); outline-offset: 1px; border-color: var(--green-600); }
+label { color: var(--ink); font-weight: 500; }
+.help, p.help, form .help { color: var(--ink-muted); font-size: 12px; }
+.errornote, ul.errorlist li { border-radius: 10px; }
+.errornote { background: #fdecec; border: 1px solid var(--danger); color: var(--danger); }
+
+/* Buttons: pills. */
+.button, input[type=submit], input[type=button], .submit-row input, a.button, .object-tools a, .submit-row a.deletelink, .submit-row a.closelink {
+  border-radius: var(--radius-pill, 999px) !important; padding: 9px 18px !important; font: 500 13px var(--font-sans) !important; height: auto !important;
+  text-transform: none; letter-spacing: 0; transition: background var(--dur-fast, .15s); }
+.submit-row { background: var(--darkened-bg); border: 1px solid var(--divider); border-radius: var(--radius-md, 14px); padding: 12px 14px; gap: 10px; }
+.object-tools a { background: var(--green-700); }
+.object-tools a:hover { background: var(--green-800); }
+.object-tools a.addlink, .object-tools a.viewsitelink { background-image: none; }
+.object-tools a.addlink::before { content: "+ "; }
+ul.messagelist li { border-radius: 12px; margin: 0 0 8px; background-image: none; padding-left: 16px; font-size: 14px; }
+ul.messagelist li.success { background-color: var(--green-100); color: var(--green-900); }
+
+/* Side nav. */
+#nav-sidebar { background: var(--body-bg); border-right: 1px solid var(--divider); }
+#nav-sidebar .module { border-radius: 14px; }
+#nav-sidebar .current-model { background: var(--green-100); }
+.toggle-nav-sidebar { background: var(--body-bg); border-color: var(--divider); color: var(--green-700); }
+
+/* Login page. */
+.login #container { border-radius: var(--radius-xl, 24px); border: 1px solid var(--divider); overflow: hidden; box-shadow: var(--shadow-float, 0 10px 30px rgb(0 0 0 / .1)); }
+.login #header { padding: 18px 24px; }
+.login #content { padding: 20px 24px 24px; }
+.login .submit-row { background: none; border: 0; padding: 12px 0 0; }
+
+.theme-toggle { display: none !important; }
+.object-tools a, .button, a.button, input[type=submit], input[type=button], .submit-row input { text-transform: none !important; letter-spacing: 0 !important; }
+input, select, textarea { max-width: 100%; box-sizing: border-box; }
+.aligned label, .form-row label { color: var(--ink); }

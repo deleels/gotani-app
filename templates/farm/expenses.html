@@ -1,0 +1,82 @@
+{% extends "farm/_layout.html" %}
+{% load i18n %}
+{% load gotani ui %}
+{% block title %}{% translate "Biaya & Persetujuan" %}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title=_("Biaya") subtitle=_("Catat biaya kebun, setujui atau tolak. Biaya lingkungan yang disetujui masuk ke pool HPP siklus; biaya umum menjadi overhead.") %}
+<div class="gt-grid app-kpis">
+  {% with n=pending|length %}{% blocktranslate asvar h %}{{ n }} biaya menunggu{% endblocktranslate %}{% include "components/kpi.html" with stat=True featured=True label=_("Menunggu") value=kpi_pending|rupiah hint=h %}{% endwith %}
+  {% include "components/kpi.html" with stat=True label=_("Disetujui bulan ini") value=kpi_month|rupiah %}
+  {% include "components/kpi.html" with stat=True label=_("Overhead bulan ini") value=kpi_overhead|rupiah tip=_("Biaya umum ditambah biaya lingkungan tanpa siklus.") %}
+</div>
+<div class="app-split">
+  <section class="app-side">
+    <div class="gt-card app-tablecard">
+      <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Antrian persetujuan" %} <span class="app-tab__count">{{ pending|length }}</span></h2></div>
+      <table class="gt-table app-stack">
+        <thead><tr><th>{% translate "Tanggal" %}</th><th>{% translate "Kategori" %}</th><th>{% translate "Keterangan" %}</th><th class="num">{% translate "Jumlah" %}</th><th></th></tr></thead>
+        <tbody>
+        {% for e in pending %}
+          <tr>
+            <td class="whitespace-nowrap">{{ e.date_incurred|date:"SHORT_DATE_FORMAT" }}</td>
+            <td>{{ e.category }}<span class="app-sub">{% if e.scope == 'GENERAL' %}{% translate "Umum" %}{% else %}{{ e.element }}{% if e.cycle %} · {{ e.cycle.variety }}{% endif %}{% endif %}</span></td>
+            <td>{{ e.narration|default:"-" }}{% if e.vendor %}<span class="app-sub">{{ e.vendor }}</span>{% endif %}{% if e.receipt %}<a class="app-sub app-link" href="{{ e.receipt.url }}">{% translate "Bukti" %}</a>{% endif %}</td>
+            <td class="num">{{ e.amount_idr|rupiah }}</td>
+            <td class="num app-actcell"><span class="app-actions">
+              <form method="post" action="{% url 'farm:expense_approve' e.pk %}">{% csrf_token %}<button class="gt-btn gt-btn--solid gt-btn--sm">{% translate "Setujui" %}</button></form>
+              <form method="post" action="{% url 'farm:expense_reject' e.pk %}">{% csrf_token %}<button class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Tolak" %}</button></form>
+            </span>
+              {# Delete (rare, permanent) sits behind ⋯ so the queue fits beside the form at 1280px. #}
+              <span class="relative inline-block text-left" x-data="{ open: false }" @click.outside="open=false" @keydown.escape="open=false" @scroll.window="open=false" @resize.window="open=false"><button type="button" x-ref="btn" @click="open=!open; $nextTick(() => gtPlaceMenu($refs.btn, $refs.menu))" class="gt-iconbtn gt-iconbtn--sm" aria-label="{% translate 'Tindakan lain' %}" aria-haspopup="menu" :aria-expanded="open">{% icon "dots" %}</button><span x-show="open" x-cloak x-ref="menu" class="app-menu app-menu--sm" role="menu"><form method="post" action="{% url 'farm:expense_delete' e.pk %}" data-confirm-title="{% translate 'Hapus biaya?' %}" data-confirm="{% translate 'Biaya ini dihapus permanen.' %}" data-confirm-action="{% translate 'Hapus biaya' %}" data-confirm-danger>{% csrf_token %}<button class="app-menu__item app-menu__item--danger" role="menuitem">{% translate "Hapus biaya" %}</button></form></span></span></td>
+          </tr>
+        {% empty %}<tr><td colspan="5" class="app-empty-cell app-muted">{% translate "Tidak ada biaya yang menunggu." %}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="gt-card app-tablecard">
+      <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Riwayat biaya" %}</h2></div>
+      <div class="app-toolbar">
+        <nav class="gt-tabs" aria-label="{% translate 'Status' %}">{% for key, label in tabs %}<a href="?status={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="gt-tab app-tab{% if status == key %} gt-tab--active{% endif %}"{% if status == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+        <form method="get" class="app-toolbar__search"><input type="hidden" name="status" value="{{ status }}"><label class="app-search">{% icon "search" 18 %}<span class="sr-only">{% translate "Cari biaya" %}</span><input name="q" value="{{ q }}" placeholder="{% translate 'Cari keterangan / vendor…' %}" class="app-field app-field--sm"></label></form>
+      </div>
+      <table class="gt-table app-stack">
+        <thead><tr><th>{% translate "Tanggal" %}</th><th>{% translate "Kategori" %}</th><th>{% translate "Cakupan" %}</th><th>{% translate "Status" %}</th><th class="num">{% translate "Jumlah" %}</th><th></th></tr></thead>
+        <tbody>
+        {% for e in recent %}
+          <tr>
+            <td class="whitespace-nowrap">{{ e.date_incurred|date:"SHORT_DATE_FORMAT" }}</td>
+            <td>{{ e.category }}{% if e.source == 'INPUT_USAGE' %} <span class="app-row__meta">{% translate "(pemakaian saprodi)" %}</span>{% endif %}</td>
+            <td>{% if e.scope == 'GENERAL' %}{% translate "Umum (overhead)" %}{% else %}{{ e.element }}{% if e.cycle %} · {{ e.cycle.variety }}{% else %} {% translate "· overhead" %}{% endif %}{% endif %}</td>
+            <td>
+              {% pill e.get_status_display e.status %}
+              {% if e.absorbed_by %}<span class="app-sub">{% translate "terserap panen #" %}{{ e.absorbed_by_id }}</span>{% endif %}
+            </td>
+            <td class="num">{{ e.amount_idr|rupiah }}</td>
+            <td class="num">
+              {% if e.status == 'APPROVED' and not e.absorbed_by and e.source == 'MANUAL' or e.status == 'REJECTED' %}
+              <span class="relative inline-block text-left" x-data="{ open: false }" @click.outside="open=false" @keydown.escape="open=false" @scroll.window="open=false" @resize.window="open=false"><button type="button" x-ref="btn" @click="open=!open; $nextTick(() => gtPlaceMenu($refs.btn, $refs.menu))" class="gt-iconbtn gt-iconbtn--sm" aria-label="{% translate 'Tindakan lain' %}" aria-haspopup="menu" :aria-expanded="open">{% icon "dots" %}</button><span x-show="open" x-cloak x-ref="menu" class="app-menu app-menu--sm" role="menu">
+              {% if e.status == 'REJECTED' %}<form method="post" action="{% url 'farm:expense_delete' e.pk %}" data-confirm-title="{% translate 'Hapus biaya?' %}" data-confirm="{% translate 'Biaya ini dihapus permanen.' %}" data-confirm-action="{% translate 'Hapus biaya' %}" data-confirm-danger>{% csrf_token %}<button class="app-menu__item app-menu__item--danger" role="menuitem">{% translate "Hapus biaya" %}</button></form>
+              {% else %}<form method="post" action="{% url 'farm:expense_revert' e.pk %}">{% csrf_token %}<button class="app-menu__item" role="menuitem">{% translate "Kembalikan ke Menunggu" %}</button></form>{% endif %}
+              </span></span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}<tr><td colspan="6" class="app-empty-cell app-muted">{% translate "Belum ada biaya." %}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      {% include "components/pagination.html" %}
+    </div>
+  </section>
+
+  <aside class="gt-card app-split__sticky" x-data="{ scope: '{{ form.scope.value|default:'ELEMENT' }}' }">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Catat biaya" %}</h2></div>
+    <form method="post" enctype="multipart/form-data" class="app-stackform" @change="scope = $el.querySelector('[name=scope]').value">{% csrf_token %}
+      {% include "_form_fields.html" with cols="grid-cols-1" %}
+      <p class="app-row__meta" x-show="scope === 'GENERAL'">{% translate "Biaya umum menjadi overhead operasional dan tidak masuk HPP." %}</p>
+      <p class="app-row__meta" x-show="scope === 'ELEMENT'">{% translate "Tanpa siklus, biaya lingkungan menempel ke siklus aktif lingkungan saat disetujui." %}</p>
+      <button class="gt-btn gt-btn--solid gt-btn--md gt-btn--block">{% translate "Ajukan biaya" %}</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

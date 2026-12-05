@@ -1,0 +1,14 @@
+{% load i18n %}{# Design-system Gauge: half donut for a share of a whole. Hatched track = what is not yet there. #}
+<div class="app-gauge">
+  <div class="gt-gauge" role="img" aria-label="{% for s in segs %}{{ s.label }} {{ s.pct }}%{% if not forloop.last %}, {% endif %}{% endfor %}">
+    <svg viewBox="0 0 200 116" aria-hidden="true">{# Room for the 14-unit round caps below y=100 #}<defs><pattern id="hatch-{{ uid }}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--surface-raised)"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--hatch)" stroke-width="2.4"/></pattern></defs>
+      <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="url(#hatch-{{ uid }})" stroke-width="28" stroke-linecap="round"/>
+      {% for p in paths %}<path class="gt-gauge__{{ p.tone }}" pathLength="1" d="{{ p.d }}" fill="none" stroke-width="28" stroke-linecap="round"/>{% endfor %}
+    </svg>
+    <div class="gt-gauge__value">{% if lead %}<strong>{{ lead.pct }}%</strong><span>{{ lead.label }}</span>{% else %}<strong>0%</strong><span>{{ caption|default:"Belum ada data" }}</span>{% endif %}</div>
+  </div>
+  <div class="gt-legend app-gauge__legend">
+    {% for s in segs %}<span><i{% if s.tone == 'prog' %} class="dark"{% endif %}></i>{{ s.label }} <b>{{ s.pct }}%</b></span>{% endfor %}
+    {% if empty %}<span><i class="hatch"></i>{% translate "Belum ada" %}</span>{% endif %}
+  </div>
+</div>

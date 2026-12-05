@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load ui gotani %}
+{% block title %}{{ element.name }}{% endblock %}
+{% block content %}
+<div x-data="{ sheet: {{ sheet_open|yesno:'true,false' }} }">
+  <div class="gt-pagehead app-pagehead--sm">
+    <div class="app-pagehead__text">
+      <a href="{% url 'farm:cycles' %}" class="app-back">{% icon "chevron-left" 16 %} {% translate "Lingkungan &amp; Siklus" %}</a>
+      <h1 class="app-pagehead__title">{{ element.name }} {% if not element.is_active %}{% pill _("Diarsipkan") "INACTIVE" %}{% endif %}</h1>
+      <p>{{ element.get_element_type_display }} · {{ element.area_m2|kg }} {% translate "m² tercatat" %}</p>
+    </div>
+    <div class="gt-pagehead__actions">{% if roles.finance %}<a href="{% url 'farm:element_edit' element.pk %}" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Ubah" %}</a>{% endif %}{% if element.is_active %}<button type="button" @click="sheet=true" class="gt-btn gt-btn--primary gt-btn--md">{% icon "plus" 16 %} {% translate "Mulai siklus" %}</button>{% endif %}</div>
+  </div>
+
+  <div class="gt-grid app-kpis">
+    {% if active_cycle %}
+    <a href="{% url 'farm:cycle_detail' active_cycle.pk %}" class="gt-stat gt-stat--featured app-stat">
+      <span class="gt-stat__title">{% translate "Siklus aktif" %}</span><span class="gt-stat__arrow" aria-hidden="true">{% icon "arrow" 16 %}</span>
+      <span class="gt-stat__value app-stat__money">{{ active_cycle.variety }}</span>
+      <span class="gt-stat__trend">{{ active_cycle.get_stage_display }} {% translate "· hari ke-" %}{{ active_cycle.days }}</span></a>
+    {% else %}{% include "components/kpi.html" with stat=True label=_("Siklus aktif") value="-" hint=_("Lingkungan sedang kosong") %}{% endif %}
+    {% include "components/kpi.html" with stat=True label=_("Jumlah siklus") value=cycles|length %}
+    {% with total=total_kg|kg|add:" kg" %}{% include "components/kpi.html" with stat=True compact=True label=_("Hasil layak jual") value=total %}{% endwith %}
+    {% if polygons %}{% with poly=polygons.0 %}{% with a=poly.area_ha|kg|add:" ha" %}{% include "components/kpi.html" with stat=True compact=True label=_("Luas terpetakan") value=a hint=poly.name %}{% endwith %}{% endwith %}
+    {% else %}{% include "components/kpi.html" with stat=True label=_("Luas terpetakan") value="-" tip=_("Gambar poligon di Cuaca & Satelit.") %}{% endif %}
+  </div>
+
+  {% if active_cycle %}
+  <section class="app-section" aria-labelledby="h-crops">
+    <h2 class="app-subtitle" id="h-crops">{% translate "Yang sedang ditanam" %}</h2>
+    <div class="app-crops">{% for c in active_cycles %}{% include "farm/_crop_card.html" %}{% endfor %}</div>
+  </section>
+  {% endif %}
+
+  {% with poly=polygons.0 %}{% if poly %}{% include "geo/_element_satellite.html" %}{% endif %}{% endwith %}
+
+  <section class="gt-card app-tablecard app-section">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Riwayat siklus" %}</h2></div>
+    <div class="app-table-wrap">
+    <table class="gt-table">
+      <thead><tr><th>{% translate "Varietas" %}</th><th>{% translate "Mulai" %}</th><th>{% translate "Tahap" %}</th><th class="num">{% translate "Hari" %}</th><th class="num">{% translate "Hasil (kg)" %}</th><th class="num">{% translate "Perkiraan" %}</th><th class="num">kg/m²</th></tr></thead>
+      <tbody>
+      {% for c in cycles %}
+        <tr><td><a class="app-link--plain app-strong" href="{% url 'farm:cycle_detail' c.pk %}">{{ c.variety }}</a></td><td>{{ c.planting_start_date|date:"SHORT_DATE_FORMAT" }}</td>
+          <td>{% if c.is_active %}{{ c.get_stage_display }}{% else %}{% translate "Ditutup" %}{% endif %}</td><td class="num">{{ c.days }}</td>
+          <td class="num">{{ c.summary.actual_kg|kg }}</td><td class="num">{{ c.expected_yield_kg|kg }}</td><td class="num">{% if c.kg_per_m2 is not None %}{{ c.kg_per_m2|kg }}{% else %}-{% endif %}</td></tr>
+      {% empty %}{% include "farm/_empty_row.html" with cols=7 msg=_("Lingkungan ini belum pernah ditanami. Mulai siklus untuk mencatat kegiatan dan panen.") %}{% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="gt-card" aria-labelledby="h-recent">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-recent">{% translate "Kegiatan terbaru" %}</h2></div>
+    <ul class="gt-list gt-list--divided">
+      {% for a in recent_activities %}<li class="gt-row"><span class="gt-row__body"><span class="gt-row__title">{{ a.get_activity_type_display }}</span><span class="app-row__meta">{{ a.cycle.variety }}{% if a.input_item %} · {{ a.input_item.name }} {{ a.quantity|kg }} {{ a.unit|unitlabel }}{% endif %}</span></span><span class="gt-row__trail app-row__meta">{{ a.logged_at|date:"SHORT_DATETIME_FORMAT" }}</span></li>
+      {% empty %}<li class="app-muted app-empty-cell">{% translate "Belum ada kegiatan." %}</li>{% endfor %}
+    </ul>
+  </section>
+
+  {% blocktranslate asvar sheet_t with name=element.name %}Mulai siklus di {{ name }}{% endblocktranslate %}{% include "components/sheet.html" with title=sheet_t %}
+      <form method="post" class="app-sheet__form">{% csrf_token %}
+        {% include "_form_fields.html" with cols="grid-cols-1" %}
+        {% if roles.finance %}<a class="app-link" href="{% url 'farm:variety_create' %}?next={{ request.path|urlencode }}">{% translate "+ Varietas baru" %}</a>{% endif %}
+        <div class="app-sheet__foot"><button type="button" @click="sheet=false" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Batal" %}</button>
+          <button class="gt-btn gt-btn--solid gt-btn--md">{% translate "Mulai" %}</button></div>
+      </form>
+  {% include "components/sheet.html" with end=True %}
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% load ui i18n %}{# Django messages are toasts (bottom right). Every toast fades out on its own (forms.js): success/info after 5 s, warnings/errors after 7 s, paused on hover. #}
+<div id="gt-toasts" class="app-toasts no-print" role="status" aria-live="polite">
+  {% for message in messages %}
+  {% with tone=message.level_tag|default:"info" %}
+  <div class="app-toast app-toast--{% if tone == 'error' %}error{% elif tone == 'warning' %}warning{% elif tone == 'success' %}success{% else %}info{% endif %}">
+    <span class="app-toast__icon">{% if tone == 'error' or tone == 'warning' %}{% icon "alert" 18 %}{% elif tone == 'success' %}{% icon "check" 18 %}{% else %}{% icon "info" 18 %}{% endif %}</span>
+    <span class="app-toast__text">{{ message }}{% if "temp-pw" in message.extra_tags %} {% temp_password_reveal %}{% endif %}</span>
+    <button type="button" class="app-toast__close" aria-label="{% translate 'Tutup' %}">×</button>
+  </div>
+  {% endwith %}
+  {% endfor %}
+</div>

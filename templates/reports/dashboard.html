@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load static gotani ui %}
+{% block title %}{% translate "Analitik" %}{% endblock %}
+{% block motion %}full{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{% static 'core/charts.js' %}"></script>
+{% endblock %}
+{% block content %}
+{# Analitik —: full page head with the range, gt-stat KPI row, charts and tables in gt-cards. Footnotes sit behind info tips. #}
+<div class="gt-pagehead app-dash__head">
+  <div class="app-pagehead__text">
+    <h1>{% translate "Analitik" %} {% info_tip _("Semua angka bersih dari diskon invoice. Invoice dihitung pada tanggal terbit (akrual).") "Cara menghitung" %}</h1>
+    <p>{{ m.start|date:"SHORT_DATE_FORMAT" }} – {{ m.end|date:"SHORT_DATE_FORMAT" }}</p>
+  </div>
+  <div class="gt-pagehead__actions app-dash__range">
+    <nav class="gt-tabs gt-tabs--boxed" aria-label="{% translate 'Rentang cepat' %}">
+      {% for p in presets %}<a class="gt-tab app-tab{% if p.active %} gt-tab--active{% endif %}" href="?start={{ p.start }}&end={{ p.end }}"{% if p.active %} aria-current="page"{% endif %}>{{ p.label }}</a>{% endfor %}
+    </nav>
+    <form method="get" class="app-dash__dates">
+      <label class="app-dash__date"><span class="app-label">{% translate "Dari" %}</span><input class="app-field app-field--sm" type="date" name="start" value="{{ m.start|date:'Y-m-d' }}"></label>
+      <label class="app-dash__date"><span class="app-label">{% translate "Sampai" %}</span><input class="app-field app-field--sm" type="date" name="end" value="{{ m.end|date:'Y-m-d' }}"></label>
+      <button class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Terapkan" %}</button>
+    </form>
+  </div>
+</div>
+{% if form.errors %}<div class="gt-callout gt-callout--danger mb-3" role="alert">{% icon "alert" 18 %}<span class="gt-callout__title">{{ form.non_field_errors|join:" " }} {% translate "Menampilkan 30 hari terakhir." %}</span></div>{% endif %}
+
+{# Headline metrics: the P&L read left to right; every tile says what it means and how it is worked out. #}
+<div class="gt-grid app-dash__stats" style="--gt-row:0">
+  {% if k.net_profit < 0 %}{% translate "Rugi pada periode ini" as np_hint %}{% else %}{% translate "Untung pada periode ini" as np_hint %}{% endif %}
+  {% include "components/kpi.html" with stat=True featured=True label=_("Laba bersih") value=k.net_profit|rupiah hint=np_hint tip=_("Laba setelah semua biaya. Rumus: Laba kotor + pendapatan lain − susut − biaya siklus tak terserap − overhead.") %}
+  {% include "components/kpi.html" with stat=True label=_("Pendapatan") value=k.revenue|rupiah tip=_("Uang dari penjualan kasir dan invoice, setelah diskon. Rumus: total penjualan − diskon.") hint=k.transactions|stringformat:"d"|add:" "|add:_("transaksi") %}
+  {% include "components/kpi.html" with stat=True label=_("Laba kotor") value=k.gross_margin|rupiah tip=_("Yang tersisa setelah membayar biaya barang yang terjual. Rumus: Pendapatan − HPP.") %}
+  {% include "components/kpi.html" with stat=True label=_("Margin kotor") value=k.gross_margin_pct|pct tip=_("Laba kotor dari setiap Rp100 penjualan; makin tinggi, makin sehat harga jual. Rumus: Laba kotor ÷ Pendapatan × 100.") %}
+  {% include "components/kpi.html" with stat=True label=_("Rata-rata per transaksi") value=k.aov|rupiah tip=_("Rata-rata nilai satu transaksi. Rumus: Pendapatan ÷ jumlah transaksi (order kasir + invoice).") %}
+</div>
+
+<div class="app-dash__row">
+  <section class="gt-card" aria-labelledby="h-pl">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-pl">{% translate "Rincian laba" %}</h2></div>
+    <div class="gt-metrics app-dash__metrics">
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "HPP" %}</span><span class="gt-metric__value">{{ k.cogs|rupiah }}</span></div>
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "Kerugian susut/rusak" %}</span><span class="gt-metric__value app-value--danger">{{ k.spoilage_loss|rupiah }}</span></div>
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "Biaya siklus tak terserap" %} {% info_tip _("Biaya siklus yang ditutup dalam periode ini tanpa panen yang menyerapnya.") %}</span><span class="gt-metric__value">{{ k.unabsorbed_cost|rupiah }}</span></div>
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "Overhead umum" %} {% info_tip _("Biaya umum ditambah biaya lingkungan yang tidak sedang punya siklus.") %}</span><span class="gt-metric__value">{{ k.overhead|rupiah }}</span><span class="gt-metric__note">{% translate "Umum" %} {{ k.overhead_general|rupiah }}</span></div>
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "Pendapatan lain (ongkos kirim)" %}</span><span class="gt-metric__value">{{ k.other_income|rupiah }}</span></div>
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "Pembelian saprodi (kas keluar)" %} {% info_tip _("Aset persediaan, bukan beban: baru menjadi biaya saat dipakai.") %}</span><span class="gt-metric__value">{{ k.input_purchases|rupiah }}</span></div>
+    </div>
+  </section>
+  <section class="gt-card" aria-labelledby="h-ar">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-ar">{% translate "Piutang" %}</h2><a class="gt-card__hint app-link" href="{% url 'invoicing:buyers' %}">{% translate "Pembeli" %}</a></div>
+    <div class="gt-metrics app-dash__metrics--2">
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "Berjalan" %} {% info_tip _("Total sisa tagihan invoice per hari ini, tidak terikat rentang tanggal.") %}</span><span class="gt-metric__value">{{ k.receivables_outstanding|rupiah }}</span></div>
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "Jatuh tempo" %}</span><span class="gt-metric__value app-value--danger">{{ k.receivables_overdue|rupiah }}</span></div>
+    </div>
+  </section>
+</div>
+
+{{ charts|json_script:"chart-data" }}
+<div class="app-dash__charts">
+  <section class="gt-card app-dash__wide" aria-labelledby="h-daily">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-daily">{% translate "Pendapatan &amp; HPP" %}</h2>
+      <span class="app-lang__seg app-seg--period" role="group" aria-label="{% translate 'Kelompokkan' %}">
+        <button type="button" class="app-lang__opt is-on" data-group="daily" aria-pressed="true">{% translate "Harian" %}</button>
+        <button type="button" class="app-lang__opt" data-group="monthly" aria-pressed="false">{% translate "Per bulan" %}</button>
+      </span><span class="gt-legend app-legend" aria-hidden="true"><span><i class="app-legend__dot" style="background:var(--green-400)"></i>{% translate "Pendapatan" %}</span><span><i class="app-legend__line"></i>{% translate "HPP" %}</span>{% info_tip _("Batang = pendapatan hari itu, garis putus-putus = HPP. Jarak antara puncak batang dan garis adalah laba kotor.") %}</span></div>
+    <div class="relative h-72"><canvas id="chart-daily" role="img" aria-label="{% translate 'Pendapatan dan HPP harian' %}"></canvas></div>
+  </section>
+  <section class="gt-card" aria-labelledby="h-margin">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-margin">{% translate "Margin per varietas × grade" %}</h2><span class="gt-legend app-legend" aria-hidden="true"><span><i class="app-legend__dot" style="background:var(--green-600)"></i>{% translate "Pendapatan" %}</span><span><i class="app-legend__dot" style="background:var(--green-800)"></i>{% translate "HPP" %}</span><span><i class="app-legend__dot" style="background:var(--green-400)"></i>{% translate "Margin" %}</span></span></div>
+    <div class="relative h-64"><canvas id="chart-margin" role="img" aria-label="{% translate 'Pendapatan, HPP dan margin per varietas dan grade' %}"></canvas></div>
+  </section>
+  <section class="gt-card" aria-labelledby="h-yield">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-yield">{% translate "Hasil jual per jenis lingkungan" %} {% info_tip _("Kg layak jual per meter persegi, per jenis lingkungan.") %}</h2></div>
+    <div class="relative h-64"><canvas id="chart-yield" role="img" aria-label="{% translate 'Kg layak jual per meter persegi per jenis lingkungan' %}"></canvas></div>
+  </section>
+  <section class="gt-card" aria-labelledby="h-channel">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-channel">{% translate "Pembagian kanal" %} {% info_tip _("Bagian pendapatan periode ini dari kasir (POS) dan dari invoice.") %}</h2></div>
+    {% gauge channel_parts caption="Belum ada penjualan" uid="channel" %}
+  </section>
+  <section class="gt-card" aria-labelledby="h-pay">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-pay">{% translate "Uang masuk per metode" %} {% info_tip _("POS per tanggal jual · pembayaran invoice per tanggal bayar (basis kas).") %}</h2></div>
+    <div class="app-table-wrap">
+      <table class="gt-table">
+        <thead><tr><th>{% translate "Metode" %}</th><th class="num">{% translate "POS" %}</th><th class="num">{% translate "Invoice" %}</th><th class="num">{% translate "Total" %}</th></tr></thead>
+        <tbody>
+        {% for r in m.payment_split %}<tr><td>{{ r.method }}</td><td class="num">{{ r.pos|rupiah }}</td><td class="num">{{ r.invoice|rupiah }}</td><td class="num"><b>{{ r.total|rupiah }}</b></td></tr>
+        {% empty %}<tr><td colspan="4" class="app-muted">{% translate "Belum ada uang masuk pada periode ini." %}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="gt-card" aria-labelledby="h-top">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-top">{% translate "Produk terlaris" %} {% info_tip _("Lima varietas × grade dengan pendapatan tertinggi pada periode ini.") %}</h2></div>
+    <div class="relative h-64"><canvas id="chart-top" role="img" aria-label="{% translate 'Lima produk dengan pendapatan tertinggi' %}"></canvas></div>
+  </section>
+  <section class="gt-card" aria-labelledby="h-exp">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-exp">{% translate "Biaya per kategori" %} {% info_tip _("Hanya biaya yang sudah disetujui.") %}</h2></div>
+    <div class="relative h-64"><canvas id="chart-expenses" role="img" aria-label="{% translate 'Biaya disetujui per kategori' %}"></canvas></div>
+  </section>
+</div>
+
+<section class="gt-card app-dash__tables" aria-labelledby="h-mtable">
+  <div class="gt-card__head"><h2 class="gt-card__title" id="h-mtable">{% translate "Margin per varietas × grade" %}</h2></div>
+  {# The first-harvest cost skew is explained once; affected rows carry a small mark, not the sentence again. #}
+  {% if any_skew %}<p class="app-note app-skewnote">{% icon "alert" 16 %} {% translate "Baris bertanda: biaya awal siklus terbebankan ke panen pertama, jadi HPP panen pertama tinggi dan panen berikutnya lebih murah. HPP tidak diubah." %}</p>{% endif %}
+  <div class="app-table-wrap">
+    <table class="gt-table">
+      <thead><tr><th>{% translate "Varietas" %}</th><th>{% translate "Grade" %}</th><th class="num">{% translate "Kg terjual" %}</th><th class="num">{% translate "Pendapatan" %}</th><th class="num">{% translate "HPP" %}</th><th class="num">{% translate "Margin" %}</th><th class="num">%</th></tr></thead>
+      <tbody>
+      {% for r in m.margin_by_product %}
+        <tr><td>{{ r.variety }}{% if r.first_harvest_skew %} <span class="app-skewmark" title="{% translate "Biaya awal siklus terbebankan ke panen pertama" %}" aria-label="{% translate "Biaya awal siklus terbebankan ke panen pertama" %}">{% icon "alert" 14 %}</span>{% endif %}</td><td>{{ r.grade }}</td><td class="num">{{ r.kg|kg }}</td><td class="num">{{ r.revenue|rupiah }}</td><td class="num">{{ r.cogs|rupiah }}</td><td class="num"><b>{{ r.margin|rupiah }}</b></td><td class="num">{{ r.margin_pct|pct }}</td></tr>
+      {% empty %}<tr><td colspan="7" class="app-muted">{% translate "Tidak ada penjualan pada periode ini." %}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if m.yield_by_type %}
+  <h3 class="app-subhead">{% translate "Hasil per jenis lingkungan" %}</h3>
+  <div class="app-table-wrap">
+    <table class="gt-table">
+      <thead><tr><th>{% translate "Jenis" %}</th><th class="num">{% translate "Kg" %}</th><th class="num">{% translate "Luas" %}</th><th class="num">kg/m²</th></tr></thead>
+      <tbody>{% for r in m.yield_by_type %}<tr><td>{{ r.type }}</td><td class="num">{{ r.kg|kg }} kg</td><td class="num">{{ r.area_m2|kg }} m²</td><td class="num"><b>{{ r.kg_per_m2|kg }}</b></td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  if (!window.Chart || !window.gtCharts) return;
+  const G = window.gtCharts, T = G.token, rp = window.gtRupiah;
+  const data = JSON.parse(document.getElementById('chart-data').textContent);
+  const C1 = T('--green-600'), C2 = T('--green-800'), C3 = T('--green-400');
+  Chart.defaults.maintainAspectRatio = false;
+  const noLegend = { legend: { display: false } };
+  const moneyAxis = G.axis({ beginAtZero: true, ticks: { padding: 8, maxTicksLimit: 5, callback: (v) => G.rpShort(v) } });
+  const flat = { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: true } };
+  const moneyTip = { callbacks: { label: (ctx) => `${ctx.dataset.label ? ctx.dataset.label + ': ' : ''}${rp(ctx.parsed.y ?? ctx.parsed.x ?? ctx.parsed)}` } };
+  const empty = (id, labels) => {
+    if (labels.length) return false;
+    document.getElementById(id).parentElement.innerHTML = '<p class="gt-card__hint app-chart-empty">{% jt "Tidak ada data pada periode ini." %}</p>';
+    return true;
+  };
+
+  // Daily revenue as solid light pill bars (latest a step darker, with its tag); HPP as a dashed line over them, so the gap
+  // between bar top and line is the day's gross profit.
+  let revChart;
+  const drawRevenue = (series) => {
+  const rev = series.revenue.map((v) => v || 0), cogs = series.cogs.map((v) => v || 0);
+  const last = rev.reduce((at, v, i) => (v > 0 ? i : at), rev.length - 1);
+  if (revChart) revChart.destroy();
+  if (!empty('chart-daily', series.labels)) revChart = new Chart(document.getElementById('chart-daily'), {
+    data: { labels: series.labels, datasets: [
+      { type: 'line', label: '{% jt "HPP" %}', data: cogs, order: 0, borderColor: T('--green-900'), borderWidth: 2, borderDash: [6, 5],
+        pointRadius: 0, pointHoverRadius: 4, pointBackgroundColor: '#fff', pointBorderColor: T('--green-900'), pointBorderWidth: 2,
+        tension: 0.3, cubicInterpolationMode: 'monotone', fill: false },
+      { type: 'bar', label: '{% jt "Pendapatan" %}', data: rev, order: 1, backgroundColor: rev.map((_, i) => (i === last ? T('--green-600') : T('--green-400'))), minBarLength: 3,
+        ...G.BAR, categoryPercentage: 0.8 },
+    ] },
+    options: { interaction: { mode: 'index', intersect: false }, layout: { padding: { top: 30 } },
+               scales: { y: moneyAxis, x: { ...flat, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } } },
+               plugins: { ...noLegend,
+                 tooltip: { callbacks: {
+                   title: (items) => series.labels[items[0].dataIndex],
+                   label: (ctx) => (ctx.dataset.type === 'line' ? '{% jt "HPP " %}' : '{% jt "Pendapatan " %}') + rp(ctx.parsed.y),
+                   footer: (items) => '{% jt "Laba kotor " %}' + rp(rev[items[0].dataIndex] - cogs[items[0].dataIndex]) } },
+                 gtTag: { dataset: 1, index: last, text: G.rpShort(rev[last] || 0) } } },
+  });
+  };
+  // Daily by default; ranges longer than three months start grouped per month.
+  const seg = document.querySelector('.app-seg--period');
+  const pick = (group) => {
+    seg.querySelectorAll('button').forEach((b) => { const on = b.dataset.group === group; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+    drawRevenue(data[group]);
+  };
+  seg.addEventListener('click', (e) => { const b = e.target.closest('button[data-group]'); if (b) pick(b.dataset.group); });
+  pick(data.daily.labels.length > 92 ? 'monthly' : 'daily');
+
+  if (!empty('chart-margin', data.margin.labels)) new Chart(document.getElementById('chart-margin'), {
+    type: 'bar',
+    data: { labels: data.margin.labels, datasets: [
+      { label: '{% jt "Pendapatan" %}', data: data.margin.revenue, backgroundColor: C1, ...G.BAR, maxBarThickness: 22 },
+      { label: '{% jt "HPP" %}', data: data.margin.cogs, backgroundColor: C2, ...G.BAR, maxBarThickness: 22 },
+      { label: '{% jt "Margin" %}', data: data.margin.margin, backgroundColor: C3, ...G.BAR, maxBarThickness: 22 },
+    ] },
+    options: { interaction: { mode: 'index', intersect: false }, scales: { y: moneyAxis, x: flat }, plugins: { ...noLegend, tooltip: moneyTip } },
+  });
+
+  if (!empty('chart-yield', data.yield.labels)) new Chart(document.getElementById('chart-yield'), {
+    type: 'bar',
+    data: { labels: data.yield.labels, datasets: [{ label: 'kg/m²', data: data.yield.values, backgroundColor: G.vary(data.yield.values), ...G.BAR }] },
+    options: { layout: { padding: { top: 30 } }, scales: { y: G.axis({ beginAtZero: true, ticks: { padding: 8, maxTicksLimit: 5, callback: (v) => G.num(v, 2) } }), x: flat },
+               plugins: { ...noLegend, tooltip: { callbacks: { label: (ctx) => G.num(ctx.parsed.y, 3) + ' kg/m²' } },
+                         gtTag: { index: G.peakIndex(data.yield.values), text: G.num(Math.max(...data.yield.values), 2) + ' kg/m²' } } },
+  });
+
+  const hbar = (id, labels, values) => {
+    if (empty(id, labels)) return;
+    new Chart(document.getElementById(id), {
+      type: 'bar',
+      data: { labels, datasets: [{ data: values, backgroundColor: G.vary(values), ...G.BAR, maxBarThickness: 22 }] },
+      options: { indexAxis: 'y', layout: { padding: { right: 72 } }, scales: { x: G.axis({ beginAtZero: true, ticks: { padding: 8, maxTicksLimit: 4, callback: (v) => G.rpShort(v) } }), y: { grid: { display: false }, border: { display: false } } },
+                 plugins: { ...noLegend, tooltip: { callbacks: { label: (ctx) => rp(ctx.parsed.x) } },
+                            gtTag: { index: G.peakIndex(values), text: G.rpShort(Math.max(...values)) } } },
+    });
+  };
+  hbar('chart-top', data.top.labels, data.top.values);
+  hbar('chart-expenses', data.expenses.labels, data.expenses.values);
+})();
+</script>
+{% endblock %}

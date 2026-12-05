@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load ui %}
+{% block title %}{% translate "Pengaturan" %}{% endblock %}
+{% block head %}{% if tab == "profil" %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>.leaflet-container { font: inherit; } #pinmap { z-index: 0; height: 18rem; border-radius: var(--radius-md, 8px); }</style>
+{% endif %}{% endblock %}
+{% block content %}
+{# Pengaturan: one tab per subject (profile + location, varieties, payment accounts, scales, farm status), ?tab= links. #}
+<div class="gt-pagehead">
+  <div class="app-pagehead__text">
+    <h1>{% translate "Pengaturan Kebun" %} {% info_tip _("Nama, alamat, koordinat, dan logo dipakai di cuaca, peta, struk, dan invoice. Klik peta untuk menaruh pin lokasi kebun, atau isi lintang dan bujur langsung.") %}</h1>
+  </div>
+</div>
+<div class="app-section-gap">{% include "components/tabs.html" with tabs_label=_("Bagian pengaturan") %}</div>
+<div class="app-formpage">
+  {% if tab == "profil" %}
+  <form method="post" enctype="multipart/form-data" class="gt-card">{% csrf_token %}
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Profil kebun" %}</h2></div>
+    {% include "_form_fields.html" %}
+    <div class="app-stackform" x-data="farmPin()" x-init="init()">
+      <h3 class="gt-card__title">{% translate "Lokasi kebun" %}</h3>
+      <div class="app-searchrow">
+        <input type="search" class="app-field" x-model="query" @keydown.enter.prevent="search()" placeholder="{% translate "Cari desa, kecamatan atau kota" %}">
+        <button type="button" class="gt-btn gt-btn--outline gt-btn--md" @click="search()" :disabled="searching">{% translate "Cari" %}</button>
+      </div>
+      <p class="app-muted" x-show="msg" x-text="msg"></p>
+      <ul class="gt-list" x-show="places.length">
+        <template x-for="pl in places" :key="pl.lat + ',' + pl.lon">
+          <li class="gt-row"><button type="button" class="app-link" @click="goTo(pl)" x-text="pl.name"></button></li>
+        </template>
+      </ul>
+      <div id="pinmap"></div>
+      <p class="app-muted">{% translate "Klik peta untuk menaruh pin; lintang dan bujur di atas ikut terisi." %}</p>
+    </div>
+    <div class="gt-footer app-formpage__foot">
+      <a href="{% url 'home' %}" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Batal" %}</a>
+      <button class="gt-btn gt-btn--solid gt-btn--md">{% translate "Simpan" %}</button>
+    </div>
+  </form>
+  {% elif tab == "rekening" %}
+  <div class="gt-card app-tablecard">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Rekening pembayaran" %} {% info_tip _("Dicetak di invoice di bawah Pembayaran ke. Hanya teks, tidak terhubung ke bank.") %}</h2>
+      <a href="{% url 'invoicing:payment_accounts' %}" class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Kelola" %}</a></div>
+    <ul class="gt-list">{% for a in payment_accounts %}<li class="gt-row"><span class="gt-row__body"><span class="gt-row__title">{{ a.label }}</span><span class="app-row__meta">{{ a.provider }}{% if a.account_number %} · {{ a.account_number }}{% endif %}{% if a.qris %} · QRIS{% endif %}</span></span></li>
+    {% empty %}<li class="gt-row app-muted">{% translate "Belum ada rekening untuk dicetak di invoice." %}</li>{% endfor %}</ul>
+  </div>
+  {% elif tab == "kebun" %}
+  <div class="gt-card app-tablecard" id="kebun">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Kebun ini" %}</h2><span class="gt-chip gt-chip--sm">{{ farm_profile.code }} · {{ farm_profile.get_kind_display }}</span></div>
+    <div class="app-danger">
+      <div><span class="app-strong">{% translate "Nonaktifkan kebun" %}</span><p class="app-muted">{% translate "Kebun disembunyikan dari pilihan kebun; datanya tetap ada dan bisa diaktifkan lagi dari kebun lain." %}</p></div>
+      <form method="post" action="{% url 'core:farm_lifecycle' farm_profile.pk 'deactivate' %}" data-confirm-title="{% translate 'Nonaktifkan kebun ini?' %}" data-confirm="{% translate 'Semua pengguna keluar dari kebun ini sampai diaktifkan lagi.' %}" data-confirm-action="{% translate 'Nonaktifkan' %}">{% csrf_token %}<button class="gt-btn gt-btn--outline-danger gt-btn--sm">{% translate "Nonaktifkan" %}</button></form>
+    </div>
+    <div class="app-danger">
+      <div><span class="app-strong">{% translate "Hapus kebun" %}</span>
+        {% if money_records %}<p class="app-muted">{% blocktranslate with what=money_records|join:", " %}Tidak bisa dihapus karena sudah ada {{ what }} (disimpan 10 tahun). Nonaktifkan saja.{% endblocktranslate %}</p>
+        {% else %}<p class="app-muted">{% translate "Semua data kebun ini dihapus permanen. Ketik nama kebun untuk mengonfirmasi." %}</p>{% endif %}</div>
+      {% if not money_records %}<form method="post" action="{% url 'core:farm_lifecycle' farm_profile.pk 'delete' %}" class="app-rowform">{% csrf_token %}<input name="confirm_name" class="app-field app-field--sm" placeholder="{{ farm_profile.name }}" aria-label="{% translate 'Nama kebun' %}" required><button class="gt-btn gt-btn--danger gt-btn--sm">{% translate "Hapus" %}</button></form>{% endif %}
+    </div>
+    {% if inactive_farms %}
+    <ul class="gt-list">{% for f in inactive_farms %}<li class="gt-row"><span class="gt-row__body"><span class="gt-row__title">{{ f.name }} {% pill _("Nonaktif") tone="neutral" %}</span></span>
+      <form method="post" action="{% url 'core:farm_lifecycle' f.pk 'activate' %}">{% csrf_token %}<button class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Aktifkan" %}</button></form></li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+  {% elif tab == "tera" %}
+  <div class="gt-card app-tablecard" id="tera">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Tera timbangan" %} {% info_tip _("Timbangan untuk jual beli perlu ditera dan ditera ulang berkala. Lonceng mengingatkan 30 hari sebelum masa berlaku habis.") %}</h2></div>
+    <ul class="gt-list">{% for s in scales %}<li class="gt-row"><span class="gt-row__body"><span class="gt-row__title">{{ s.name }} {% if s.valid_until < today %}{% pill _("Kedaluwarsa") tone="red" %}{% endif %}</span><span class="app-row__meta">{% translate "Tera" %} {{ s.tera_date|date:"SHORT_DATE_FORMAT" }} · {% translate "berlaku sampai" %} {{ s.valid_until|date:"SHORT_DATE_FORMAT" }}{% if s.notes %} · {{ s.notes }}{% endif %}</span></span>
+      <form method="post" action="{% url 'core:scales' %}" data-confirm-title="{% translate 'Hapus sertifikat tera?' %}" data-confirm="{% translate 'Catatan tera timbangan ini dihapus dari daftar.' %}" data-confirm-action="{% translate 'Hapus' %}">{% csrf_token %}<button name="delete" value="{{ s.pk }}" class="gt-btn gt-btn--ghost gt-btn--sm">{% translate "Hapus" %}</button></form></li>
+    {% empty %}<li class="gt-row app-muted">{% translate "Belum ada timbangan tercatat." %}</li>{% endfor %}</ul>
+    <form method="post" action="{% url 'core:scales' %}" class="app-scaleform">{% csrf_token %}
+      <label><span class="app-label">{% translate "Timbangan" %}</span><input name="name" maxlength="80" required class="app-field" placeholder="{% translate 'Misalnya: Timbangan kasir' %}"></label>
+      <label><span class="app-label">{% translate "Tanggal tera" %}</span><input type="date" name="tera_date" required class="app-field"></label>
+      <label><span class="app-label">{% translate "Berlaku sampai" %}</span><input type="date" name="valid_until" required class="app-field"></label>
+      <button class="gt-btn gt-btn--outline gt-btn--md">{% translate "Tambah" %}</button>
+    </form>
+  </div>
+  {% elif tab == "varietas" %}
+  <div class="gt-card app-tablecard">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Varietas" %}</h2>
+      <a href="{% url 'farm:variety_create' %}?next={{ request.get_full_path|urlencode }}" class="gt-btn gt-btn--outline gt-btn--sm">{% icon "plus" 16 %} {% translate "Varietas baru" %}</a></div>
+    <table class="gt-table">
+      <thead><tr><th>{% translate "Varietas" %}</th><th>{% translate "Tanaman" %}</th><th class="num">{% translate "Umur panen (hari)" %}</th><th class="num">Kc</th><th></th></tr></thead>
+      <tbody>
+        {% for v in varieties %}
+        <tr><td class="app-strong">{{ v.name }}</td><td>{{ v.crop }}</td><td class="num">{{ v.days_to_harvest|default:"-" }}</td><td class="num">{{ v.kc|default:"-" }}</td>
+          <td class="num"><a class="gt-btn gt-btn--outline gt-btn--sm" href="{% url 'farm:variety_edit' v.pk %}?next={{ request.get_full_path|urlencode }}">{% translate "Ubah" %}</a></td></tr>
+        {% empty %}
+        <tr><td colspan="5" class="app-muted app-empty-cell">{% translate "Belum ada varietas. Tambahkan varietas sebelum memulai siklus tanam." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% if tab == "profil" %}
+<script>
+  function farmPin() {
+    let map, marker;
+    const lat = () => document.getElementById("id_latitude"), lon = () => document.getElementById("id_longitude");
+    return {
+      query: "", places: [], msg: "", searching: false,
+      async search() {
+        if (this.query.trim().length < 3) { this.msg = "{% jt "Ketik minimal 3 huruf." %}"; return; }
+        this.searching = true; this.places = []; this.msg = "";
+        try {
+          const r = await fetch("{% url 'geo:search' %}?q=" + encodeURIComponent(this.query));
+          const d = await r.json();
+          this.places = d.places; this.msg = d.message || "";
+        } catch (e) { this.msg = "{% jt "Pencarian lokasi tidak tersedia." %}"; }
+        this.searching = false;
+      },
+      goTo(pl) { this.places = []; map.setView([pl.lat, pl.lon], 15); this.pin(pl.lat, pl.lon); },
+      pin(a, b) {
+        if (marker) marker.setLatLng([a, b]); else marker = L.marker([a, b]).addTo(map);
+        lat().value = Number(a).toFixed(6); lon().value = Number(b).toFixed(6);
+        lat().dispatchEvent(new Event("input", { bubbles: true })); lon().dispatchEvent(new Event("input", { bubbles: true }));
+      },
+      init() {
+        if (!window.L) { document.getElementById("pinmap").innerHTML = '<p class="app-muted app-empty-cell">{% jt "Tidak dapat memuat peta · muat ulang halaman." %}</p>'; return; }
+        const a = parseFloat(lat().value), b = parseFloat(lon().value), has = !isNaN(a) && !isNaN(b);
+        map = L.map("pinmap").setView(has ? [a, b] : [-2.5, 118], has ? 15 : 4);
+        map.attributionControl.setPrefix(false);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+          { maxZoom: 19, attribution: "© OpenStreetMap", referrerPolicy: "strict-origin-when-cross-origin" }).addTo(map);
+        if (has) marker = L.marker([a, b]).addTo(map);
+        map.on("click", (e) => this.pin(e.latlng.lat, e.latlng.lng));
+      },
+    };
+  }
+</script>
+{% endif %}
+{% endblock %}

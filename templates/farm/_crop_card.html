@@ -1,0 +1,9 @@
+{% load i18n ui %}{# A crop growing in a lingkungan, the whole card opens its cycle (stage, harvests, sales). #}
+<a href="{% url 'farm:cycle_detail' c.pk %}" class="app-cropcard">
+  <span class="app-cropcard__body">
+    <span class="app-cropcard__name">{{ c.variety }}</span>
+    <span class="app-cropcard__meta">{% translate "tanam" %} {{ c.planting_start_date|date:"SHORT_DATE_FORMAT" }} {% translate "· hari ke-" %}{{ c.days }}{% if c.expected_harvest_date %} · {% translate "panen" %} {{ c.expected_harvest_date|date:"SHORT_DATE_FORMAT" }}{% endif %}{% if c.shared %} · {{ c.effective_area_m2|floatformat:"-2" }} m²{% endif %}</span>
+  </span>
+  <span class="app-cropcard__tags">{% if c.overdue %}{% pill _("Panen terlewat") tone="orange" %}{% endif %}<span class="gt-chip gt-chip--sm app-cropcard__stage">{{ c.get_stage_display }}</span></span>
+  {% icon "chevron" 18 "gt-ico app-cropcard__chev" %}
+</a>

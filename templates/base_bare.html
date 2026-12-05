@@ -1,0 +1,57 @@
+{% load i18n %}{% load static ui %}<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'id' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}GoTani{% endblock %} {% translate "· GoTani" %}</title>
+  <meta name="theme-color" content="#175738">
+  <link rel="manifest" href="{% url 'manifest' %}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'core/icons/favicon-32.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'core/icons/apple-touch-icon.png' %}">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
+  {# Fonts start downloading with the HTML, so text never swaps fonts (and shifts) after first paint. #}
+  <link rel="preload" href="{% static 'core/ds/fonts/PlusJakartaSans-400.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% static 'core/ds/fonts/PlusJakartaSans-500.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% static 'core/ds/fonts/PlusJakartaSans-600.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'core/ds/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'core/ds/bundle.css' %}">
+  {% js_i18n %}
+  <script src="{% static 'core/numbers.js' %}"></script>
+  <script src="{% static 'core/forms.js' %}" defer></script>
+  <script src="{% static 'core/confirm.js' %}" defer></script>
+  <script src="{% static 'core/stage.js' %}" defer></script>
+  <script src="{% static 'core/warnings.js' %}" defer></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/id.js"></script>
+  <script src="{% static 'core/datepicker.js' %}" defer></script>
+  <script src="{% static 'core/select.js' %}" defer></script>
+  <script src="{% static 'core/shell.js' %}" defer></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+  <link rel="stylesheet" href="{% static 'core/gotani.css' %}">
+  {# Prebuilt Tailwind, last like the old Play CDN style tag: tailwind/tailwind.config.js #}
+  <link rel="stylesheet" href="{% static 'core/tailwind.css' %}">
+  {# Fetch a page's HTML when the pointer rests on its link (or on touch), so the click lands on a warm cache. #}
+  <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/accounts/*","/admin/*","/akun/bahasa/*","/*?*format=*"]}},{"not":{"selector_matches":"[download],[target=_blank],[data-no-prefetch]"}}]},"eagerness":"moderate"}]}</script>
+ {# The collapsed sidebar is applied before first paint, so a page never draws wide and then snaps to the rail. #}
+ {# The saved choice wins; with none, a laptop-sized window (768-1100px) starts on the icon rail so the content gets the room. #}
+ <script>try { var sb = localStorage.getItem("gotani-sidebar"); if (sb === "collapsed" || (sb === null && innerWidth >= 768 && innerWidth < 1100)) document.documentElement.classList.add("sb-rail"); } catch (e) {}</script>
+ {% block head %}{% endblock %}
+ {% if request.farm %}<meta name="gt-farm" content="{{ request.farm.pk }}">
+ <script>
+ /*: every POST form carries the farm it was opened in; the server refuses it after a switch in another tab. */
+    document.addEventListener("submit", function (e) {
+      var f = e.target, m = document.querySelector('meta[name="gt-farm"]');
+      if (!m || !f || (f.method || "").toLowerCase() !== "post" || f.querySelector('input[name="_farm"]')) return;
+      var i = document.createElement("input"); i.type = "hidden"; i.name = "_farm"; i.value = m.content; f.appendChild(i);
+    }, true);
+  </script>{% endif %}
+</head>
+<body class="gt-root min-h-screen bg-surface text-ink antialiased" data-motion="{% block motion %}calm{% endblock %}"{% if my_farms|length > 1 %} data-farm="{{ farm_profile.name }}"{% endif %}>
+  {% block body %}{% endblock %}
+  <div id="sw-update" hidden class="no-print fixed bottom-4 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-card bg-brand-900 px-4 py-3 text-sm text-ink-inverse shadow-lg" role="status">
+    <span class="whitespace-nowrap">{% translate "Versi baru tersedia" %}</span><button type="button" class="gt-btn gt-btn--on-dark gt-btn--sm">{% translate "Muat ulang" %}</button>
+  </div>
+  <script src="{% static 'core/pwa.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

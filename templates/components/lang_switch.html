@@ -1,0 +1,9 @@
+{% load i18n ui %}{% get_current_language as CUR_LANG %}{# Compact EN · ID switch: top bar and login page #}
+<form method="post" action="{% url 'core:set_language' %}" class="app-langsw{% if extra %} {{ extra }}{% endif %}" role="group" aria-label="{% translate 'Bahasa' %}">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  {% icon "globe" 16 "gt-ico" %}
+  <span class="app-lang__seg">
+    <button name="language" value="id" class="app-lang__opt{% if CUR_LANG == 'id' %} is-on{% endif %}"{% if CUR_LANG == 'id' %} aria-pressed="true"{% endif %} lang="id" title="Bahasa Indonesia">ID</button>
+    <button name="language" value="en" class="app-lang__opt{% if CUR_LANG == 'en' %} is-on{% endif %}"{% if CUR_LANG == 'en' %} aria-pressed="true"{% endif %} lang="en" title="English">EN</button>
+  </span>
+</form>

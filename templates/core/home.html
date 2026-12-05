@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load static ui gotani %}
+{% block title %}{% translate "Ringkasan" %}{% endblock %}
+{% block motion %}full{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{% static 'core/charts.js' %}"></script>{% endblock %}
+{% block content %}
+{# Ringkasan on the DashboardPage pattern: full page head, work stats, four-column grid; the finance hero is OWNER/MANAGER only. #}
+<div class="gt-pagehead app-home__head">
+  <div class="app-pagehead__text">
+    <h1>{{ greeting }}, {{ user.first_name|default:user.username }}</h1>
+    <p class="app-pagehead__sub">{{ today_label }} {% subtitle _("Kondisi kebun, pekerjaan 7 hari terakhir, dan posisi keuangan dalam satu layar.") worker=_("Selamat bekerja! Ini pekerjaan 7 hari terakhir dan tanaman yang perlu diperhatikan.") as sub %}{% info_tip sub %}</p>
+  </div>
+  <div class="gt-pagehead__actions"><a href="{% url 'farm:activities' %}?pick=1" class="gt-btn gt-btn--primary gt-btn--md">{% icon "plus" 16 %} {% translate "Catat kerja" %}</a></div>
+</div>
+
+{# Work report strip: last 7 days. The featured card sums field work and lists each type. #}
+{# A quiet week shows one line instead of a row of zero tiles. #}
+{% if work_empty %}
+<div class="gt-card app-home__quiet" style="--gt-row:0">
+  <p><b>{% translate "Belum ada pekerjaan tercatat 7 hari terakhir." %}</b> {% translate "Pemupukan, penyemprotan, panen, dan pekerjaan lain muncul di sini setelah dicatat." %}</p>
+  <span class="app-actions">
+    {% if roles.trials %}<a href="{% url 'farm:activities' %}?tab=pengukuran" class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Pengukuran" %}</a>{% endif %}
+    <a href="{% url 'farm:activities' %}" class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Buka Laporan Kerja" %} {% icon "arrow" 16 %}</a>
+  </span>
+</div>
+{% else %}
+<div class="gt-grid app-home__stats" style="--gt-row:0">
+  <a href="{% url 'farm:activities' %}" class="gt-stat gt-stat--featured app-stat">
+    <span class="gt-stat__title">{% translate "Pekerjaan lapangan" %}</span>
+    <span class="gt-stat__arrow" aria-hidden="true">{% icon "arrow" 16 %}</span>
+    <span class="gt-stat__value">{{ work_field.count }}<small>{% translate "7 hari" %}</small></span>
+    <span class="app-stat__chips">{% for w in work_field.rows %}<span class="gt-chip gt-chip--on-dark gt-chip--sm">{{ w.label }} {{ w.count }}</span>{% endfor %}</span>
+  </a>
+  {% for w in work_other %}
+  <a href="{% url 'farm:activities' %}?tab={{ w.key }}" class="gt-stat app-stat">
+    <span class="gt-stat__title">{{ w.label }}</span>
+    <span class="gt-stat__arrow" aria-hidden="true">{% icon "arrow" 16 %}</span>
+    <span class="gt-stat__value">{{ w.count }}<small>{% translate "7 hari" %}</small></span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="app-home__grid">
+  <div class="app-home__col app-home__col--main">
+  <section class="gt-card" style="--gt-row:1" aria-labelledby="h-stage">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-stage">{% translate "Tanaman per Tahap" %} {% info_tip _("Jumlah siklus aktif di tiap tahap tanam.") %}</h2></div>
+    {{ chart|json_script:"stage-data" }}
+    <div class="relative h-64"><canvas id="stage-chart" role="img" aria-label="{% translate 'Jumlah siklus aktif per tahap' %}"></canvas></div>
+  </section>
+  {% if finance %}
+  <section class="gt-hero" style="--gt-row:2" aria-labelledby="h-finance">
+    {% if roles.research %}
+    <div class="gt-hero__head"><h2 id="h-finance" class="app-hero__title">{% translate "Total biaya riset" %} {% info_tip _("Biaya disetujui sepanjang waktu. Kebun riset tidak mencatat penjualan.") %}</h2><a href="{% url 'dashboard' %}" class="gt-btn gt-btn--on-dark gt-btn--sm">{% translate "Analitik" %} {% icon "arrow" 16 %}</a></div>
+    <div class="gt-hero__value"><strong>{{ finance.expenses|rupiah }}</strong></div>
+    {% else %}
+    <div class="gt-hero__head"><h2 id="h-finance" class="app-hero__title">{% translate "Total penjualan" %} {% info_tip _("POS + invoice, sepanjang waktu.") %}</h2><a href="{% url 'dashboard' %}" class="gt-btn gt-btn--on-dark gt-btn--sm">{% translate "Analitik" %} {% icon "arrow" 16 %}</a></div>
+    <div class="gt-hero__value"><strong>{{ finance.sales|rupiah }}</strong></div>
+    {% endif %}
+    <div class="gt-hero__stats">
+      <div><span>{% translate "Total biaya disetujui" %}</span><b>{{ finance.expenses|rupiah }}</b></div>
+      <div><span>{% translate "Biaya umum" %}</span><b>{{ finance.expenses_general|rupiah }}</b></div>
+      <div><span>{% translate "Biaya per lingkungan" %}</span><b>{{ finance.expenses_element|rupiah }}</b></div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if trial_cards %}
+  <section class="gt-card" style="--gt-row:2" aria-labelledby="h-trials">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-trials">{% translate "Percobaan berjalan" %}</h2><a href="{% url 'farm:trials' %}" class="gt-card__hint app-link">{% translate "Semua percobaan" %}</a></div>
+    <ul class="gt-list gt-list--divided">
+      {% for o in trial_cards %}
+      <li class="gt-row app-home__trial">
+        <span class="gt-row__body">
+          <a class="gt-row__title app-link--plain" href="{% url 'farm:trial_detail' o.trial.pk %}">{{ o.trial.title }}</a>
+          <span class="app-row__meta">{{ o.trial.cycle.element }} · {{ o.mst }} MST{% if o.last %} · {% translate "terakhir" %} {{ o.last.observed_on|date:"SHORT_DATE_FORMAT" }}{% endif %}</span>
+          {% include "farm/_trial_findings.html" %}
+        </span>
+        <span class="gt-row__trail">{% if o.last and o.filled_pct is not None and o.filled_pct < 100 %}<a href="{% url 'farm:trial_entry' o.trial.pk o.last.pk %}" class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Lanjutkan" %}</a>{% else %}<a href="{% url 'farm:trial_detail' o.trial.pk %}" class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Catat" %}</a>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="gt-card" style="--gt-row:2" aria-labelledby="h-cycles">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-cycles">{% translate "Siklus aktif" %}</h2><a href="{% url 'farm:cycles' %}" class="gt-card__hint app-link">{% translate "Semua lingkungan" %}</a></div>
+    <ul class="gt-list gt-list--divided">
+      {% for c in active_cycles %}
+      <li class="gt-row">
+        <span class="gt-row__body">
+          <a class="gt-row__title app-link--plain" href="{% url 'farm:cycle_detail' c.pk %}">{{ c.variety }}</a>
+          <span class="app-row__meta">{{ c.element }} {% translate "· hari ke-" %}{{ c.days }}{% if c.expected_harvest_date %} {% translate "· panen" %} {{ c.expected_harvest_date|date:"SHORT_DATE_FORMAT" }}{% endif %}</span>
+          {% if c.overdue %}<span class="app-row__meta app-value--danger">{% translate "Perkiraan panen terlewat, tahap belum Panen" %}</span>{% endif %}
+        </span>
+        <span class="gt-row__trail">{% pill c.get_stage_display tone="green" %}</span>
+      </li>
+      {% empty %}<li class="gt-callout app-empty"><div><span class="gt-callout__title">{% translate "Belum ada siklus aktif." %}</span><span class="gt-callout__body">{% translate "Mulai siklus dari halaman lingkungan untuk mulai mencatat." %}</span></div></li>{% endfor %}
+    </ul>
+  </section>
+  </div>
+  <div class="app-home__col">
+  {% include "geo/_weather_widget.html" %}
+  </div>
+  <div class="app-home__col">
+  <section class="gt-card" style="--gt-row:1" aria-labelledby="h-farm">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-farm">{% translate "Kebun" %}</h2><a class="gt-card__hint app-link" href="{% url 'farm:cycles' %}">{% translate "Lingkungan" %}</a></div>
+    <div class="gt-metrics app-home__metrics">
+      {% for e in elements %}<div class="gt-metric"><span class="gt-metric__label">{{ e.type }}</span><span class="gt-metric__value">{{ e.count }}</span></div>
+      {% empty %}<p class="gt-card__hint">{% translate "Belum ada lingkungan aktif." %}</p>{% endfor %}
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "Staf aktif" %}</span><span class="gt-metric__value">{{ staff_count }}</span></div>
+    </div>
+  </section>
+  <section class="gt-card" style="--gt-row:3" aria-labelledby="h-staff">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-staff">{% translate "Staf" %}</h2>{% if roles.label == 'OWNER' %}<a class="gt-card__hint app-link" href="{% url 'core:staff' %}">{% translate "Kelola" %}</a>{% endif %}</div>
+    <ul class="gt-list">
+      {% for s in staff %}<li class="gt-row"><span class="gt-row__lead"><span class="gt-avatar gt-avatar--sm">{{ s.initial }}</span></span><span class="gt-row__body"><span class="gt-row__title">{{ s.name }}</span><span class="app-row__meta">{{ s.role }}</span></span></li>{% endfor %}
+    </ul>
+  </section>
+  {% if low_stock %}
+  <section class="gt-callout gt-callout--warning app-home__notice" style="--gt-row:3" aria-labelledby="h-low">
+    {% icon "alert" 18 %}
+    <div>
+      <h2 class="gt-callout__title" id="h-low">{% translate "Stok saprodi menipis" %}</h2>
+      {% for i in low_stock %}<a href="{% url 'farm:input_detail' i.pk %}" class="app-notice__row">{{ i.name }} · {{ i.stock_qty|kg }} {{ i.unit|unitlabel }}</a>{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const canvas = document.getElementById("stage-chart");
+  if (!window.Chart || !window.gtCharts) { canvas.parentElement.innerHTML = '<p class="gt-card__hint">{% jt "Tidak dapat memuat grafik." %}</p>'; return; }
+  const d = JSON.parse(document.getElementById("stage-data").textContent), G = window.gtCharts;
+  new Chart(canvas, {
+    type: "bar",
+    data: { labels: d.labels, datasets: [{ label: "{% jt "Siklus" %}", data: d.values, ...G.BAR, maxBarThickness: 20, backgroundColor: G.vary(d.values) }] },
+    options: { maintainAspectRatio: false, layout: { padding: { right: 72 } },
+               plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => c.parsed.x + "{% jt " siklus" %}" } },
+                          gtTag: { index: G.peakIndex(d.values), text: Math.max(0, ...d.values) + "{% jt " siklus" %}" } },
+               // Horizontal: eight stage names never fit under vertical bars in a half-width card.
+               indexAxis: "y",
+               scales: { x: G.axis({ beginAtZero: true, ticks: { precision: 0, padding: 8, maxTicksLimit: 5 } }),
+                         y: { grid: { display: false }, border: { display: false }, ticks: { autoSkip: false, padding: 8 } } } },
+  });
+})();
+</script>
+{% endblock %}

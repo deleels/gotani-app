@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load ui gotani %}
+{% block title %}{% if invoice %}{% translate "Ubah" %} {{ invoice }}{% else %}{% translate "Invoice Baru" %}{% endif %}{% endblock %}
+{% block content %}
+{# Invoice editor (CheckoutPage pattern): buyer card, lines table, adjustments, sticky summary with Batal · Simpan draf. invoiceEditor and posted names unchanged. #}
+{{ products|json_script:"products-data" }}
+{{ lines|json_script:"lines-data" }}
+{% url 'invoicing:invoices' as list_url %}
+<div class="gt-pagehead app-pagehead--sm">
+  <div class="app-pagehead__text">
+    <a href="{% if invoice %}{% url 'invoicing:invoice_detail' invoice.pk %}{% else %}{{ list_url }}{% endif %}" class="app-back">{% icon "chevron-left" 16 %} {% translate "Kembali" %}</a>
+    <h1 class="app-pagehead__title">{% if invoice %}{% translate "Ubah" %} {{ invoice }}{% else %}{% translate "Invoice baru" %}{% endif %} {% info_tip _("Draf tidak memotong stok; stok dipotong FIFO saat diterbitkan. Angka di sini pratinjau, perhitungan final dilakukan server.") %}</h1>
+  </div>
+</div>
+
+<form method="post" x-data="invoiceEditor()" class="app-split">{% csrf_token %}
+  <div class="app-side">
+    {% if form.non_field_errors %}<div class="gt-callout gt-callout--danger" role="alert">{% icon "alert" 18 %}<div>{% for e in form.non_field_errors %}<span class="gt-callout__title">{{ e }}</span>{% endfor %}</div></div>{% endif %}
+    <section class="gt-card" aria-labelledby="h-buyer">
+      <div class="gt-card__head"><h2 class="gt-card__title" id="h-buyer">{% translate "Pembeli" %}</h2><a class="gt-btn gt-btn--outline gt-btn--sm" href="{% url 'invoicing:buyers' %}?new=1">{% icon "plus" 16 %} {% translate "Pembeli" %}</a></div>
+      <label for="{{ form.buyer.id_for_label }}" class="sr-only">{% translate "Pembeli" %}</label>{{ form.buyer }}
+      {% for e in form.buyer.errors %}<p class="app-error">{{ e }}</p>{% endfor %}
+    </section>
+
+    <section class="gt-card" aria-labelledby="h-lines">
+      <div class="gt-card__head"><h2 class="gt-card__title" id="h-lines">{% translate "Baris produk" %}</h2>
+        <button type="button" @click="add()" class="gt-btn gt-btn--outline gt-btn--sm">{% icon "plus" 16 %} {% translate "Baris" %}</button></div>
+      <div class="app-table-wrap">
+      <table class="gt-table app-lines">
+        <thead><tr><th>{% translate "Produk" %}</th><th class="app-lines__qty">{% translate "Kg" %}</th><th class="app-lines__price">{% translate "Harga/kg" %}</th><th class="num">{% translate "Subtotal" %}</th><th><span class="sr-only">{% translate "Hapus" %}</span></th></tr></thead>
+        <tbody>
+          <template x-for="(ln, i) in lines" :key="ln.key">
+            <tr>
+              <td>
+                <select name="product_id" x-model.number="ln.product" @change="defaultPrice(ln)" class="app-field app-field--sm" aria-label="{% translate 'Produk' %}" data-prompt>
+                  <option value="">{% translate "Pilih produk…" %}</option>
+                  <template x-for="p in products" :key="p.id"><option :value="p.id" x-text="p.name" :selected="p.id === ln.product"></option></template>
+                </select>
+                <span class="app-sub" x-show="prod(ln)" x-text="prod(ln) ? gtT('{% jt "Stok %(kg)s kg" %}', { kg: fmtKg(prod(ln).available) }) : ''"></span>
+                <span class="app-error" x-show="prod(ln) && idNum.parse(ln.qty) > Number(prod(ln).available)">{% translate "Melebihi stok saat ini." %}</span>
+              </td>
+              <td><span class="app-unit" data-unit="kg"><input name="qty_kg" data-num="kg" inputmode="decimal" autocomplete="off" x-model="ln.qty" required class="app-field app-field--sm app-num" aria-label="{% translate 'Kg' %}"></span></td>
+              <td><span class="app-money"><input name="unit_price" data-num="money" inputmode="decimal" autocomplete="off" x-model="ln.price" :placeholder="prod(ln) && prod(ln).price ? idNum.format(prod(ln).price, 'money') : '{% jt "wajib" %}'" class="app-field app-field--sm app-num" aria-label="{% translate 'Harga per kg' %}"></span></td>
+              <td class="num"><b x-text="rp(sub(ln))"></b></td>
+              <td class="num"><button type="button" @click="lines.splice(i,1)" class="gt-iconbtn gt-iconbtn--sm app-line__remove" aria-label="{% translate 'Hapus baris' %}">{% icon "trash" 16 %}</button></td>
+            </tr>
+          </template>
+          <tr x-show="!lines.length"><td colspan="5" class="app-empty-cell app-muted">{% translate "Belum ada baris. Ketuk “+ Baris”." %}</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section class="gt-card" aria-labelledby="h-adj">
+      <div class="gt-card__head"><h2 class="gt-card__title" id="h-adj">{% translate "Diskon &amp; ongkir" %}</h2></div>
+      <div class="app-adj">
+        <label><span class="app-label">{% translate "Diskon" %}</span>{{ form.discount_type }}</label>
+        <label x-show="dtype !== 'NONE'" :class="dtype === 'PERCENT' && 'app-pct'"><span class="app-label">{% translate "Nilai diskon" %} <span x-show="dtype === 'PERCENT'">(%)</span></span>{{ form.discount_value }}{% for e in form.discount_value.errors %}<span class="app-error">{{ e }}</span>{% endfor %}</label>
+        <label><span class="app-labelrow"><span class="app-label">{% translate "Ongkos kirim" %}</span></span>{{ form.shipping_idr }}</label>
+        <label class="app-adj__full"><span class="app-label">{% translate "Catatan" %}</span>{{ form.notes }}</label>
+      </div>
+    </section>
+
+    <section class="gt-card" aria-labelledby="h-ship" x-data="{ other: {{ form.ship_to_other.value|yesno:'true,false' }} }">
+      <div class="gt-card__head"><h2 class="gt-card__title" id="h-ship">{% translate "Pengiriman" %}</h2></div>
+      <div class="app-adj">
+        <label class="gt-check app-adj__full">{{ form.ship_to_other }}<span><span class="gt-check__title">{% translate "Kirim ke alamat lain" %}</span><span class="gt-check__desc">{% translate "Tanpa centang, barang dikirim ke alamat kirim pembeli (atau alamat tagihannya)." %}</span></span></label>
+        <label class="app-adj__full" x-show="other" x-cloak><span class="app-label">{% translate "Alamat kirim" %}</span>{{ form.shipping_address }}{% for e in form.shipping_address.errors %}<span class="app-error">{{ e }}</span>{% endfor %}</label>
+      </div>
+    </section>
+
+    <section class="gt-card" aria-labelledby="h-payto">
+      <div class="gt-card__head"><h2 class="gt-card__title" id="h-payto">{% translate "Pembayaran ke" %}</h2>{% if roles.owner %}<a class="app-link" href="{% url 'invoicing:payment_accounts' %}">{% translate "Kelola rekening" %}</a>{% endif %}</div>
+      {% if form.payment_accounts.field.queryset.exists %}
+      <div class="app-checklist">{% for cb in form.payment_accounts %}<label class="gt-check">{{ cb.tag }}<span class="gt-check__title">{{ cb.choice_label }}</span></label>{% endfor %}</div>
+      {% else %}<p class="app-muted">{% translate "Belum ada rekening. Pemilik kebun dapat menambahkannya di Pengaturan." %}</p>{% endif %}
+    </section>
+  </div>
+
+  <aside class="gt-card app-split__sticky" aria-labelledby="h-summary">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-summary">{% translate "Ringkasan" %}</h2></div>
+    <dl class="gt-kv app-kv-total">
+      <div><dt>{% translate "Subtotal" %}</dt><dd x-text="rp(totals().subtotal)"></dd></div>
+      <div><dt>{% translate "Diskon" %}</dt><dd x-text="'− ' + rp(totals().discount)"></dd></div>
+
+      <div><dt>{% translate "Ongkos kirim" %}</dt><dd x-text="rp(totals().shipping)"></dd></div>
+      <div><dt>{% translate "Total" %}</dt><dd x-text="rp(totals().total)"></dd></div>
+    </dl>
+    <div class="app-formfoot">
+      <span class="app-formfoot__note">{% translate "Stok belum bergerak" %} {% info_tip _("Setelah disimpan, terbitkan dari halaman invoice. Stok baru dipotong saat terbit.") %}</span>
+      <a href="{% if invoice %}{% url 'invoicing:invoice_detail' invoice.pk %}{% else %}{{ list_url }}{% endif %}" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Batal" %}</a>
+      <button class="gt-btn gt-btn--solid gt-btn--md">{% translate "Simpan draf" %}</button>
+    </div>
+  </aside>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+function invoiceEditor() {
+  const products = JSON.parse(document.getElementById("products-data").textContent);
+  const initial = JSON.parse(document.getElementById("lines-data").textContent);
+  let key = 0;
+  const mk = (l) => ({ key: ++key, product: l.product || "", qty: l.qty || "", price: l.price || "" });
+  return {
+    products, lines: initial.length ? initial.map(mk) : [mk({})],
+    dtype: "", dval: 0, ship: 0,
+    init() {
+      const f = this.$root;
+      const sync = () => {
+        this.dtype = f.querySelector("[name=discount_type]").value;
+        this.dval = idNum.parse(f.querySelector("[name=discount_value]").value) || 0;
+        this.ship = idNum.parse(f.querySelector("[name=shipping_idr]").value) || 0;
+      };
+      sync(); f.addEventListener("input", sync); f.addEventListener("change", sync);
+    },
+    add() { this.lines.push(mk({})); },
+    prod(ln) { return this.products.find(p => p.id === Number(ln.product)); },
+    // A new product always brings its own price (an old price must never stay on a different product).
+    defaultPrice(ln) { const p = this.prod(ln); ln.price = p && p.price ? idNum.format(p.price, 'money') : ''; },
+    price(ln) { const p = this.prod(ln); return (ln.price ? idNum.parse(ln.price) : Number(p && p.price)) || 0; },
+    sub(ln) { return Math.round((idNum.parse(ln.qty) || 0) * this.price(ln) * 100) / 100; },
+    totals() {
+      const subs = this.lines.map(l => this.sub(l));
+      const subtotal = subs.reduce((a, b) => a + b, 0);
+      let discount = this.dtype === "PERCENT" ? subtotal * this.dval / 100 : this.dtype === "AMOUNT" ? this.dval : 0;
+      discount = Math.min(Math.max(discount, 0), subtotal);
+      this.lines.forEach((l, i) => {
+        const p = this.prod(l); const share = subtotal ? discount * subs[i] / subtotal : 0;
+      });
+      return { subtotal, discount, shipping: this.ship, total: subtotal - discount + this.ship };
+    },
+    rp(v) { return window.gtRupiah(v); },
+    fmtKg(v) { return Number(v).toLocaleString(window.GT_LOCALE, { maximumFractionDigits: 3 }); },
+  };
+}
+</script>
+{% endblock %}

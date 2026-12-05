@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load ui gotani %}
+{% block title %}{{ buyer.name }}{% endblock %}
+{% block content %}
+{# Buyer detail: head with actions, contact card + metrics, credit callout form, tabbed tables. Posted field names unchanged. #}
+<div x-data="{ sheet: {{ sheet_open|yesno:'true,false' }} }">
+  <div class="gt-pagehead app-pagehead--sm">
+    <div class="app-pagehead__text">
+      <a href="{% url 'invoicing:buyers' %}" class="app-back">{% icon "chevron-left" 16 %} {% translate "Pembeli" %}</a>
+      <h1 class="app-pagehead__title">{{ buyer.name }} {% if not buyer.is_active %}{% pill _("Nonaktif") "INACTIVE" %}{% endif %}</h1>
+      <p>{{ buyer.company|default:"Perorangan" }} {% translate "· termin" %} {% if buyer.payment_terms_days %}{{ buyer.payment_terms_days }} {% translate "hari" %}{% else %}{% translate "saat diterima" %}{% endif %}</p>
+    </div>
+    <div class="gt-pagehead__actions">
+      <button type="button" @click="sheet=true" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Ubah" %}</button>
+      <a href="{% url 'invoicing:buyer_payment_new' buyer.pk %}" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Catat bayar" %}</a>
+      <a href="{% url 'invoicing:invoice_new' %}?buyer={{ buyer.pk }}" class="gt-btn gt-btn--primary gt-btn--md">{% icon "plus" 16 %} {% translate "Invoice" %}</a>
+    </div>
+  </div>
+
+  {# Customer value: what this customer is worth and whether they are still buying. #}
+  <div class="gt-grid app-kpis app-buyer__value" aria-label="{% translate 'Nilai pelanggan' %}">
+    {% include "components/kpi.html" with stat=True featured=True label=_("Laba kotor total") value=buyer.ltgp|rupiah tip=_("Laba kotor dari semua invoice terbit pembeli ini, sepanjang waktu. Rumus: Pendapatan − HPP.") %}
+    {% include "components/kpi.html" with stat=True label=_("Order") value=buyer.orders tip=_("Jumlah invoice yang sudah terbit (draf dan batal tidak dihitung).") %}
+    {% if cadence.avg_gap_days is not None %}{% blocktranslate asvar gap_v with d=cadence.avg_gap_days|floatformat:0 %}{{ d }} hari{% endblocktranslate %}{% else %}{% translate "Belum ada" as gap_v %}{% endif %}
+    {% include "components/kpi.html" with stat=True label=_("Jeda antar order") value=gap_v tip=_("Rata-rata hari di antara dua invoice. Rumus: (order terakhir − order pertama) ÷ (jumlah order − 1). Perlu minimal dua order.") %}
+    <div class="gt-stat app-stat">
+      <span class="gt-stat__title">{% translate "Order terakhir" %}{% info_tip _("Berisiko: belum order lebih dari 2× jeda biasanya. Saatnya menghubungi pembeli ini.") %}</span>
+      <span class="gt-stat__value">{% if buyer.last_order %}{{ buyer.last_order|date:"SHORT_DATE_FORMAT" }}{% else %}-{% endif %}</span>
+      {% if cadence.days_since_last is not None %}<span class="gt-stat__trend">{% blocktranslate with n=cadence.days_since_last %}{{ n }} hari lalu{% endblocktranslate %}{% if cadence.at_risk %} {% pill _("Berisiko") tone="red" %}{% endif %}</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="app-split app-section">
+    <section class="gt-card" aria-labelledby="h-money">
+      <div class="gt-card__head"><h2 class="gt-card__title" id="h-money">{% translate "Posisi tagihan" %}</h2></div>
+      <div class="gt-metrics app-buyer__metrics">
+        <div class="gt-metric"><span class="gt-metric__label">{% translate "Piutang" %}</span><span class="gt-metric__value">{{ outstanding|rupiah }}</span></div>
+        <div class="gt-metric"><span class="gt-metric__label">{% translate "Jatuh tempo" %}</span><span class="gt-metric__value {% if overdue %}app-value--danger{% endif %}">{{ overdue|rupiah }}</span></div>
+        <div class="gt-metric"><span class="gt-metric__label">{% translate "Kredit tersedia" %} {% info_tip _("Sisa pembayaran yang belum dialokasikan. Tidak bisa dicairkan, hanya untuk invoice berikutnya.") %}</span><span class="gt-metric__value {% if credit %}app-value--positive{% endif %}">{{ credit|rupiah }}</span></div>
+      </div>
+      {% if credit and open_invoices %}
+      <form method="post" class="gt-callout gt-callout--success app-credit">{% csrf_token %}
+        <input type="hidden" name="action" value="credit">
+        <div class="app-credit__body">
+          <span class="gt-callout__title">{% translate "Pakai kredit" %} {{ credit|rupiah }}</span>
+          <div class="app-credit__fields">
+            <label><span class="app-label">{% translate "Invoice" %}</span><select name="invoice" class="app-field app-field--sm">{% for i in open_invoices %}<option value="{{ i.pk }}">{{ i }} {% translate "· sisa" %} {{ i.outstanding|rupiah }}</option>{% endfor %}</select></label>
+            <label class="app-credit__amt"><span class="app-label">{% translate "Jumlah" %}</span><span class="app-money"><input name="amount_idr" data-num="money" inputmode="decimal" autocomplete="off" required value="{{ credit|idnum:0 }}" class="app-field app-field--sm"></span></label>
+            <button class="gt-btn gt-btn--solid gt-btn--sm">{% translate "Terapkan" %}</button>
+          </div>
+        </div>
+      </form>
+      {% endif %}
+    </section>
+    <section class="gt-card" aria-labelledby="h-contact">
+      <div class="gt-card__head"><h2 class="gt-card__title" id="h-contact">{% translate "Kontak" %}</h2></div>
+      <dl class="gt-kv gt-kv--compact">
+        <div><dt>{% translate "Telepon" %}</dt><dd>{{ buyer.phone|default:"-" }}</dd></div>
+        {% if buyer.email %}<div><dt>{% translate "Email" %}</dt><dd>{{ buyer.email }}</dd></div>{% endif %}
+        {% if buyer.address %}<div><dt>{% translate "Alamat" %}</dt><dd class="app-pre">{{ buyer.address }}</dd></div>{% endif %}
+      </dl>
+      {% if buyer.notes %}<p class="app-muted app-note">{{ buyer.notes }}</p>{% endif %}
+      <form method="post" class="app-note" data-confirm-title="{% translate 'Ubah status pembeli?' %}" data-confirm="{% translate 'Pembeli nonaktif tidak muncul saat membuat invoice baru; invoice lamanya tetap ada.' %}" data-confirm-action="{% translate 'Ubah status' %}">{% csrf_token %}<input type="hidden" name="action" value="toggle">
+        {% if buyer.is_active %}<button class="gt-btn gt-btn--outline-danger gt-btn--sm">{% translate "Nonaktifkan" %}</button>{% else %}<button class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Aktifkan" %}</button>{% endif %}</form>
+      {% if roles.owner and buyer.phone or roles.owner and buyer.email or roles.owner and buyer.address or roles.owner and buyer.shipping_address or roles.owner and buyer.notes %}
+      <form method="post" class="app-note" data-confirm-title="{% translate 'Hapus data kontak?' %}" data-confirm="{% translate 'Telepon, email, alamat dan catatan pembeli ini dihapus. Nama dan semua catatan keuangan tetap disimpan 10 tahun.' %}" data-confirm-action="{% translate 'Hapus data kontak' %}">{% csrf_token %}<input type="hidden" name="action" value="erase">
+        <button class="gt-btn gt-btn--ghost gt-btn--sm">{% translate "Hapus data kontak" %}</button></form>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="gt-card app-section" aria-label="{% translate 'Riwayat pembeli' %}">
+    <div class="app-toolbar">
+      <nav class="gt-tabs" aria-label="{% translate 'Riwayat' %}">
+        <a href="?tab=invoices" class="gt-tab app-tab{% if tab != 'payments' %} gt-tab--active{% endif %}"{% if tab != 'payments' %} aria-current="page"{% endif %}>{% translate "Invoice" %} <span class="app-tab__count">{{ invoices|length }}</span></a>
+        <a href="?tab=payments" class="gt-tab app-tab{% if tab == 'payments' %} gt-tab--active{% endif %}"{% if tab == 'payments' %} aria-current="page"{% endif %}>{% translate "Pembayaran" %} <span class="app-tab__count">{{ payments|length }}</span></a>
+      </nav>
+    </div>
+    <div class="app-table-wrap">
+    {% if tab == 'payments' %}
+      <table class="gt-table">
+        <thead><tr><th>{% translate "Tanggal" %}</th><th>{% translate "Metode" %}</th><th>{% translate "Referensi" %}</th><th>{% translate "Dialokasikan ke" %}</th><th class="num">{% translate "Jumlah" %}</th><th class="num">{% translate "Sisa (kredit)" %}</th><th class="num"><span class="sr-only">{% translate "Aksi" %}</span></th></tr></thead>
+        <tbody>
+        {% for p in payments %}
+          <tr{% if p.voided_at %} class="app-row--void"{% endif %}>
+            <td>{{ p.paid_on|date:"SHORT_DATE_FORMAT" }}{% if p.voided_at %}<span class="app-sub">{% pill _("Dibatalkan") tone="gray" %} {% info_tip p.void_reason "Alasan" %}</span>{% endif %}</td>
+            <td>{{ p.get_method_display }}{% if p.withholding_slip_no %}<span class="app-sub">{% translate "Bukti potong" %} {{ p.withholding_slip_no }}</span>{% endif %}</td>
+            <td>{{ p.reference|default:"-" }}{% if p.proof %} · <a class="app-link" href="{{ p.proof.url }}">{% translate "bukti" %}</a>{% endif %}</td>
+            <td>{% for a in p.allocations.all %}<span class="app-block"><a class="app-mono app-link--plain" href="{% url 'invoicing:invoice_detail' a.invoice_id %}">{{ a.invoice }}</a> {{ a.amount_idr|rupiah }}</span>{% empty %}<span class="app-muted">-</span>{% endfor %}</td>
+            <td class="num"><b>{{ p.amount_idr|rupiah }}</b></td>
+            <td class="num">{{ p.unallocated_idr|rupiah }}</td>
+            <td class="num">{% if roles.label == 'OWNER' and not p.allocations.all and not p.voided_at %}
+              <form method="post" action="{% url 'invoicing:buyer_payment_void' p.pk %}" data-confirm-title="{% translate 'Batalkan pembayaran?' %}" data-confirm="{% translate 'Pembayaran yang belum dialokasikan ini dibatalkan dan tidak dihitung lagi sebagai kredit. Catatannya tetap disimpan (arsip 10 tahun).' %}" data-confirm-action="{% translate 'Batalkan pembayaran' %}" data-confirm-reason="Alasan" data-confirm-danger>{% csrf_token %}<button class="gt-btn gt-btn--outline-danger gt-btn--sm">{% translate "Batalkan" %}</button></form>{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="app-empty-cell"><div class="gt-callout app-empty"><div><span class="gt-callout__title">{% translate "Belum ada pembayaran." %}</span><span class="gt-callout__body">{% translate "Catat uang yang diterima lalu bagi ke satu atau beberapa invoice; sisanya menjadi kredit." %}</span></div></div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <table class="gt-table">
+        <thead><tr><th>{% translate "Nomor" %}</th><th>{% translate "Terbit" %}</th><th>{% translate "Jatuh tempo" %}</th><th class="num">{% translate "Total" %}</th><th>{% translate "Status" %}</th></tr></thead>
+        <tbody>
+        {% for inv in invoices %}
+          <tr>
+            <td class="app-mono"><a class="app-link--plain" href="{% url 'invoicing:invoice_detail' inv.pk %}">{{ inv }}</a></td>
+            <td class="app-muted">{{ inv.issue_date|date:"SHORT_DATE_FORMAT"|default:"-" }}</td>
+            <td class="app-muted">{{ inv.due_date|date:"SHORT_DATE_FORMAT"|default:"-" }}</td>
+            <td class="num"><b>{{ inv.total_idr|rupiah }}</b></td>
+            <td>{% pill inv.pay_label inv.pill_key %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="app-empty-cell"><div class="gt-callout app-empty"><div><span class="gt-callout__title">{% translate "Belum ada invoice untuk pembeli ini." %}</span></div></div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+    </div>
+  </section>
+
+  {% include "invoicing/_buyer_sheet.html" with sheet_title=_("Ubah pembeli") submit=_("Simpan") %}
+</div>
+{% endblock %}

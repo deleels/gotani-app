@@ -1,0 +1,9 @@
+{% load i18n %}{# Significant results of a trial's latest round (farm.trials.overview). #}
+{% if o.findings %}
+<ul class="app-findings">
+  {% for f in o.findings %}
+  <li><span class="app-strong">{{ f.variable.name }}</span>:
+    {% if f.sig %}{{ f.sig|join:", " }} {% translate "berbeda signifikan" %}{% else %}{% translate "tidak ada perlakuan yang berbeda signifikan" %}{% endif %}{% if f.best %} · {% translate "tertinggi" %} {% for b in f.best %}{{ b.name }} ({{ b.mean|floatformat:1 }}{% if f.variable.unit %} {{ f.variable.unit }}{% endif %}){% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</li>
+  {% endfor %}
+</ul>
+{% elif o.last %}<p class="app-muted">{% translate "Sidik ragam muncul setelah semua petak pengukuran terakhir terisi." %}</p>{% endif %}

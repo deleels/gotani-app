@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load i18n ui gotani %}
+{% block title %}{{ plot.code }} · {% translate "Pengukuran" %}{% endblock %}
+{% block content %}
+{# One sample plant at a time; blank = not measured (for example a dead plant). #}
+<div class="gt-pagehead app-pagehead--sm">
+  <div class="app-pagehead__text">
+    <a href="{% url 'farm:trial_detail' trial.pk %}?tab=data" class="app-back">{% icon "chevron-left" 16 %} {{ trial.title }}</a>
+    <h1 class="app-pagehead__title">{{ plot.code }} <span class="app-muted">· {% translate "tanaman" %} {{ sample }}/{{ trial.samples_per_plot }}</span> {% include "components/beta_pill.html" %}</h1>
+    <p>{{ plot.treatment.label }} · {% translate "ulangan" %} {{ plot.replicate }} · {{ round.observed_on|date:"SHORT_DATE_FORMAT" }} ({{ round.hst }} HST, {{ round.mst }} MST)</p>
+  </div>
+</div>
+<div class="app-entryprogress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ progress.all }}" aria-valuenow="{{ progress.done }}" aria-label="{% translate 'tanaman terisi' %}">
+  <span class="gt-seg app-entryprogress__bar" aria-hidden="true"><i class="ok" style="flex: 0 0 {{ progress.pct }}%"></i>{% if progress.pct < 100 %}<i class="todo"></i>{% endif %}</span>
+  <span class="app-entryprogress__text"><strong>{{ progress.done }}/{{ progress.all }}</strong> {% translate "tanaman terisi" %}{% if next_empty and next_empty.0.pk != plot.pk or next_empty and next_empty.1 != sample %} · <a class="app-link" href="?plot={{ next_empty.0.pk }}&sample={{ next_empty.1 }}">{% blocktranslate with code=next_empty.0.code n=next_empty.1 %}Kosong berikutnya: {{ code }} tanaman {{ n }}{% endblocktranslate %}</a>{% endif %}</span>
+</div>
+
+<div class="app-split">
+  <form method="post" enctype="multipart/form-data" class="gt-card app-stackform app-entry">{% csrf_token %}
+    <input type="hidden" name="plot" value="{{ plot.pk }}"><input type="hidden" name="sample" value="{{ sample }}">
+    {% if errors %}<div class="gt-callout gt-callout--danger" role="alert">{% icon "alert" 18 %}<div>{% for e in errors %}<span class="gt-callout__title">{{ e }}</span>{% endfor %}</div></div>{% endif %}
+    {% for v, obs in fields %}
+    <label class="app-entry__field"><span class="app-label">{{ v.name }}</span>
+      <span class="app-unit" data-unit="{{ v.unit }}"><input name="v{{ v.pk }}" value="{% if obs %}{{ obs.value|kg }}{% endif %}" inputmode="decimal" data-num="kg" autocomplete="off" class="app-field app-num" {% if forloop.first %}autofocus{% endif %}></span>
+    </label>
+    {% endfor %}
+    {% if has_existing and roles.finance %}
+    <label><span class="app-label">{% translate "Alasan perubahan (wajib bila mengubah nilai lama)" %}</span><input name="reason" class="app-field" maxlength="200"></label>
+    {% endif %}
+    {% if sample == 1 %}
+    <label><span class="app-label">{% translate "Foto petak (opsional)" %} {% info_tip _("Maksimal 3 foto per petak per pengukuran, untuk membandingkan perlakuan di tab Foto.") %}</span>
+      <input type="file" name="photos" accept="image/*" capture="environment" multiple class="app-file"></label>
+    {% if photos %}<div class="app-photo-row">{% for ph in photos %}<img src="{{ ph.image.url }}" alt="{{ plot.code }}" class="app-thumb">{% endfor %}</div>{% endif %}
+    {% endif %}
+    <div class="app-entry__actions app-entry__actions--sticky">
+      <button name="go" value="stay" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Simpan" %}</button>
+      <button name="go" value="next" class="gt-btn gt-btn--solid gt-btn--md">{% translate "Tanaman berikutnya" %} {% icon "chevron-right" 16 %}</button>
+    </div>
+  </form>
+  <aside class="gt-card app-split__sticky">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Lompat ke petak" %}</h2></div>
+    <div class="app-plotgrid">{% for p in plots %}<a href="?plot={{ p.pk }}&sample=1" class="app-plotgrid__cell is-{{ p.fill }}{% if p.pk == plot.pk %} is-on{% endif %}"{% if p.pk == plot.pk %} aria-current="true"{% endif %}><i class="app-plotgrid__dot" aria-hidden="true"></i>{{ p.code }}</a>{% endfor %}</div>
+    <div class="app-plotgrid app-plotgrid--samples">{% for c in samples %}<a href="?plot={{ plot.pk }}&sample={{ c.n }}" class="app-plotgrid__cell {% if c.done %}is-full{% else %}is-empty{% endif %}{% if c.n == sample %} is-on{% endif %}"{% if c.n == sample %} aria-current="true"{% endif %} aria-label="{% translate 'tanaman' %} {{ c.n }}{% if c.done %} ({% translate 'terisi' %}){% endif %}"><i class="app-plotgrid__dot" aria-hidden="true"></i>{{ c.n }}</a>{% endfor %}</div>
+    <p class="app-plotgrid__legend"><span><i class="app-plotgrid__dot is-full"></i>{% translate "terisi" %}</span><span><i class="app-plotgrid__dot is-part"></i>{% translate "sebagian" %}</span><span><i class="app-plotgrid__dot is-empty"></i>{% translate "kosong" %}</span></p>
+  </aside>
+</div>
+{% endblock %}

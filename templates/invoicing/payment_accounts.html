@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load ui %}
+{% block title %}{% translate "Rekening pembayaran" %}{% endblock %}
+{% block content %}
+<div class="gt-pagehead">
+  <div class="app-pagehead__text">
+    <a href="{% url 'core:settings' %}?tab=rekening" class="app-back">{% icon "chevron-left" 16 %} {% translate "Pengaturan" %}</a>
+    <h1>{% translate "Rekening pembayaran" %}</h1>
+    <p class="app-muted">{% translate "Rekening bank, e-wallet atau QRIS yang dicetak di invoice. Hanya teks; GoTani tidak terhubung ke bank." %}</p>
+  </div>
+</div>
+<div class="app-split">
+  <section class="app-side">
+    <div class="gt-card app-tablecard">
+      <table class="gt-table">
+        <thead><tr><th>{% translate "Label" %}</th><th>{% translate "Bank / penyedia" %}</th><th>{% translate "Nomor rekening" %}</th><th>{% translate "Atas nama" %}</th><th></th></tr></thead>
+        <tbody>
+        {% for a in accounts %}
+          <tr{% if not a.is_active %} class="app-muted"{% endif %}>
+            <td><span class="app-strong">{{ a.label }}</span> {% if not a.is_active %}{% pill _("Nonaktif") tone="neutral" %}{% endif %}{% if a.qris %} <span class="gt-chip gt-chip--sm">QRIS</span>{% endif %}</td>
+            <td>{{ a.provider }}</td><td>{{ a.account_number|default:"-" }}</td><td>{{ a.holder|default:"-" }}</td>
+            <td class="num"><a class="gt-btn gt-btn--ghost gt-btn--sm" href="?edit={{ a.pk }}">{% translate "Ubah" %}</a>
+              <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="account" value="{{ a.pk }}"><input type="hidden" name="toggle" value="1"><button class="gt-btn gt-btn--ghost gt-btn--sm">{% if a.is_active %}{% translate "Nonaktifkan" %}{% else %}{% translate "Aktifkan" %}{% endif %}</button></form></td>
+          </tr>
+        {% empty %}<tr><td colspan="5" class="app-empty-cell app-muted">{% translate "Belum ada rekening. Tambahkan di samping agar pembeli tahu ke mana harus membayar." %}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <aside class="gt-card app-split__sticky">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% if editing %}{% translate "Ubah rekening" %}{% else %}{% translate "Rekening baru" %}{% endif %}</h2>{% if editing %}<a class="app-link" href="{% url 'invoicing:payment_accounts' %}">{% translate "Batal" %}</a>{% endif %}</div>
+    <form method="post" enctype="multipart/form-data" class="app-stackform">{% csrf_token %}
+      {% if editing %}<input type="hidden" name="account" value="{{ editing.pk }}">{% endif %}
+      {% include "_form_fields.html" with cols="grid-cols-1" %}
+      <button class="gt-btn gt-btn--solid gt-btn--md gt-btn--block">{% translate "Simpan" %}</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load ui gotani %}
+{% block title %}{{ cycle.variety }} @ {{ cycle.element }}{% endblock %}
+{% block content %}
+<div x-data="{ sheet: {{ sheet_open|yesno:'true,false' }}, picker: false }">
+  <div class="gt-pagehead app-pagehead--sm">
+    <div class="app-pagehead__text">
+      <a href="{% url 'farm:element_detail' cycle.element_id %}" class="app-back">{% icon "chevron-left" 16 %} {{ cycle.element }}</a>
+      <h1 class="app-pagehead__title">{{ cycle.variety }}
+        {% if not cycle.is_active %}{% pill _("Ditutup") tone="gray" %}{% endif %}
+        {% if overdue %}{% pill _("Panen terlewat") tone="orange" %}{% endif %}</h1>
+      {% if cycle.treatment %}<p class="app-treatment">{% translate "Perlakuan" %}: <span class="app-strong">{{ cycle.treatment }}</span></p>{% endif %}
+      <p>{{ cycle.element }} {% translate "· mulai" %} {{ cycle.planting_start_date|date:"SHORT_DATE_FORMAT" }} · {{ days }} {% translate "hari" %}{% if not cycle.is_active %} {% translate "· ditutup" %} {{ cycle.closed_at|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
+    </div>
+    <div class="gt-pagehead__actions">
+      {% if cycle.is_active %}
+      <button type="button" @click="sheet=true" class="gt-btn gt-btn--outline gt-btn--md" title="{% translate 'Ubah perkiraan siklus' %}">{% translate "Perkiraan" %}</button>
+      <span class="relative" @click.outside="picker=false" @keydown.escape="picker=false">
+        <button type="button" @click="picker=!picker" :aria-expanded="picker" class="gt-btn gt-btn--primary gt-btn--md">{% icon "plus" 16 %} {% translate "Laporan baru" %} {% icon "chevron" 16 %}</button>
+        {% include "farm/_report_picker.html" %}
+      </span>
+      {% endif %}
+      {% if roles.finance %}<a href="{% url 'reports:trace_cycle' cycle.pk %}" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Telusuri" %}</a>{% endif %}
+    </div>
+  </div>
+
+  {# The number this page acts on, for every role: plant age and the days left to the expected harvest. #}
+  <div class="gt-grid app-kpis app-section">
+    {% with v=days|stringformat:"d"|add:" HST" %}{% if not cycle.is_active %}{% translate "Siklus ditutup" as h %}{% elif days_left is None %}{% translate "Perkiraan panen belum diisi" as h %}{% elif days_left > 0 %}{% blocktranslate with n=days_left asvar h %}{{ n }} hari lagi ke panen{% endblocktranslate %}{% elif days_left == 0 %}{% translate "Panen diperkirakan hari ini" as h %}{% else %}{% blocktranslate with n=days_over asvar h %}Lewat {{ n }} hari dari perkiraan panen{% endblocktranslate %}{% endif %}
+    {% include "components/kpi.html" with stat=True featured=True label=_("Umur tanaman") value=v hint=h %}{% endwith %}
+  </div>
+
+  {% if cycle.is_active and cycle.stage == "HARVESTING" %}
+  {# At HARVESTING the next job is the harvest itself. #}
+  <section class="gt-card app-section app-cta" aria-labelledby="h-harvest-cta">
+    <div><h2 class="gt-card__title" id="h-harvest-cta">{% translate "Siklus siap dipanen" %}</h2>
+      <p>{% if roles.research %}{% translate "Catat hasil grade A dan B dalam kg; kebun riset tidak membuat stok jual." %}{% else %}{% translate "Catat hasil grade A dan B; setiap grade menjadi lot stok." %}{% endif %}</p></div>
+    <a href="{% url 'farm:harvests' %}?cycle={{ cycle.pk }}" class="gt-btn gt-btn--primary gt-btn--md">{% translate "Catat Panen" %}</a>
+  </section>
+  {% endif %}
+  {% if cycle.variety.notes %}
+  <section class="gt-card app-section" aria-labelledby="h-variety-notes">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-variety-notes">{% blocktranslate with name=cycle.variety.name %}Catatan budidaya {{ name }}{% endblocktranslate %}</h2>
+      {% if roles.finance %}<a href="{% url 'farm:variety_edit' cycle.variety_id %}?next={{ request.path|urlencode }}" class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Ubah" %}</a>{% endif %}</div>
+    <p class="app-prewrap">{{ cycle.variety.notes }}</p>
+  </section>
+  {% endif %}
+
+  {# Stage track: done green, current dark, still-to-come hatched ("not yet"). #}
+  <section class="gt-card app-section" aria-labelledby="h-stage">
+    <div class="gt-card__head"><div class="app-stagehead"><h2 class="app-stagehead__label" id="h-stage">{% translate "Tahap sekarang" %}</h2><span class="app-stagehead__value">{% if cycle.is_active %}{{ cycle.get_stage_display }}{% else %}{% translate "Ditutup" %}{% endif %}</span></div></div>
+    <div class="app-stages">
+      <div class="gt-seg app-stages__bar" aria-hidden="true">{% for value, label in stage_choices %}<i class="{% if value == cycle.stage %}{% elif forloop.counter0 < cycle.stage_index %}ok{% else %}todo{% endif %}"></i>{% endfor %}</div>
+      <ol class="app-stages__labels">{% for value, label in stage_choices %}<li class="{% if value == cycle.stage %}is-current{% elif forloop.counter0 < cycle.stage_index %}is-done{% endif %}"{% if value == cycle.stage %} aria-current="step"{% endif %}>{{ label }}</li>{% endfor %}</ol>
+    </div>
+    {% if panel.stages or panel.undo %}{% include "farm/_stage_form.html" with next_url=request.path %}{% endif %}
+  </section>
+
+  {% with ys=yield_summary %}
+  {% if show_trial_card %}
+  <section class="gt-card app-section app-trialcard" aria-labelledby="h-trial">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-trial">{% translate "Percobaan" %} {% info_tip _("Bandingkan perlakuan dengan pengukuran tanaman contoh: tinggi, jumlah daun, bobot buah, dan lainnya.") %}</h2>
+      {% if trial %}<a href="{% url 'farm:trial_detail' trial.pk %}" class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Buka" %} {% icon "arrow" 16 %}</a>
+      {% else %}<a href="{% url 'farm:trial_create' cycle.pk %}" class="gt-btn gt-btn--outline gt-btn--sm">{% icon "plus" 16 %} {% translate "Buat percobaan" %}</a>{% endif %}</div>
+    {% if trial %}<p class="app-note">{{ trial.title }} · {{ trial.get_design_display }} · {{ trial.replicates }} {% translate "ulangan" %}</p>{% endif %}
+  </section>
+  {% endif %}
+  <section class="gt-card app-section" aria-labelledby="h-short">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-short">{% translate "Ringkas" %}</h2></div>
+    <div class="gt-metrics app-metrics4">
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "Perkiraan panen" %}{% if cycle.variety.days_to_harvest %} {% with t=cycle.variety.days_to_harvest|stringformat:"d" %}{% blocktranslate asvar tip_age %}Umur panen varietas {{ t }} hari.{% endblocktranslate %}{% info_tip tip_age %}{% endwith %}{% endif %}</span>
+        <span class="gt-metric__value {% if overdue %}app-value--late{% endif %}">{{ cycle.expected_harvest_date|date:"SHORT_DATE_FORMAT"|default:"-" }}</span></div>
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "Hasil layak jual" %}</span>
+        <span class="gt-metric__value">{{ ys.actual_kg|kg }} kg</span>
+        {% if ys.pct is not None %}<span class="gt-seg app-yield" aria-hidden="true"><i class="ok" style="flex: 0 0 {% if ys.pct > 100 %}100{% else %}{{ ys.pct|stringformat:'.1f' }}{% endif %}%"></i><i class="todo"></i></span>
+        <span class="gt-metric__note">{{ ys.pct|pct }} {% translate "dari" %} {{ ys.expected_kg|kg }} kg</span>{% elif ys.expected_kg %}<span class="gt-metric__note">{% translate "dari" %} {{ ys.expected_kg|kg }} kg</span>{% endif %}</div>
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "Jumlah tanaman" %}</span>
+        <span class="gt-metric__value">{% if cycle.planted_qty %}{{ cycle.planted_qty }} <small>{{ cycle.get_planted_unit_display }}</small>{% else %}-{% endif %}</span>
+        {% if ys.per_plant_kg is not None %}<span class="gt-metric__note">{{ ys.per_plant_kg|kg }} {% translate "kg per tanaman" %}</span>{% endif %}</div>
+      <div class="gt-metric"><span class="gt-metric__label">{% translate "Cek pra-panen" %}</span>
+        {% if latest_check %}<span class="gt-metric__value {% if latest_check.completed_pct < 100 %}app-value--late{% else %}app-value--positive{% endif %}">{{ latest_check.completed_pct|pct:0 }}</span><span class="gt-metric__note">{{ latest_check.recorded_at|date:"SHORT_DATETIME_FORMAT" }}</span>
+        {% else %}<span class="gt-metric__value app-muted">-</span><span class="gt-metric__note">{% translate "Belum ada" %}</span>{% endif %}</div>
+    </div>
+  </section>
+  {% endwith %}
+
+  {% if roles.finance %}
+  <div class="gt-grid app-kpis">
+    {% include "components/kpi.html" with stat=True label=_("Biaya terserap") value=trace.totals.absorbed_cost|rupiah tip=_("Biaya yang sudah masuk ke HPP panen.") %}
+    {% include "components/kpi.html" with stat=True label=_("Belum terserap") value=unabsorbed|rupiah tip=_("Dihapusbukukan bila siklus ditutup.") %}
+    {% include "components/kpi.html" with stat=True label=_("Pendapatan") value=trace.totals.revenue|rupiah tip=_("POS + invoice dari panen siklus ini.") %}
+  </div>
+  {% endif %}
+
+  <section class="gt-card" aria-labelledby="h-time">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-time">{% translate "Linimasa" %}</h2></div>
+    <ol class="gt-stepper">
+      {% for e in events %}
+      <li class="gt-step gt-step--done app-step app-step--{{ e.kind }}">
+        <span class="gt-step__mark"></span>
+        <div class="app-step__body">
+          <span class="gt-step__title">{{ e.title }}</span>{% if e.body %} <span class="{% if e.danger %}app-text-danger{% else %}app-muted{% endif %}">{{ e.body }}</span>{% endif %}
+          <span class="gt-step__meta app-block">{{ e.at|date:"SHORT_DATETIME_FORMAT" }}{% if e.who %} · {{ e.who }}{% endif %}{% if e.money is not None and e.money %} · {{ e.money|rupiah }}{% endif %}</span>
+          {% if e.photo %}<a href="{{ e.photo.url }}" target="_blank"><img src="{{ e.photo.url }}" alt="{% translate 'Foto pengamatan' %}" class="app-photo"></a>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  {% if cycle.is_active %}
+  {% include "components/sheet.html" with title=_("Perkiraan siklus") %}
+      <form method="post" class="app-sheet__form">{% csrf_token %}
+        {% include "_form_fields.html" with cols="grid-cols-1" %}
+        <div class="app-sheet__foot"><button type="button" @click="sheet=false" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Batal" %}</button>
+          <button class="gt-btn gt-btn--solid gt-btn--md">{% translate "Simpan" %}</button></div>
+      </form>
+  {% include "components/sheet.html" with end=True %}
+  {% endif %}
+</div>
+{% endblock %}

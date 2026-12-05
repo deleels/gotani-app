@@ -1,0 +1,195 @@
+{% extends "pos/_layout.html" %}
+{% load i18n %}
+{% load gotani ui %}
+{% block title %}{% translate "Kasir (POS)" %}{% endblock %}
+{% block content %}
+{# Kasir: product card grid + sticky cart on the design system; on phones the cart is a bottom sheet behind a total bar. Alpine logic and posted field names are unchanged. #}
+{{ products|json_script:"pos-products" }}
+<div class="gt-pagehead">
+  <div class="app-pagehead__text">
+    <h1>{% translate "Kasir (POS)" %}</h1>
+    <p class="app-pagehead__sub">{% if shift %}{% translate "Shift dibuka" %} {% if shift_other_day %}{{ shift.opened_at|date:"SHORT_DATE_FORMAT" }} {% endif %}{{ shift.opened_at|date:"TIME_FORMAT" }}{% else %}{% translate "Shift belum dibuka" %}{% endif %} {% info_tip _("Stok diperbarui otomatis tiap 15 detik. Total final dihitung server dengan harga resmi.") %}</p>
+  </div>
+</div>
+{% if not shift %}
+<div class="gt-callout gt-callout--warning app-pos__shift" role="status">
+  {% icon "alert" 18 %}
+  <div class="app-pos__shift-text"><span class="gt-callout__title">{% translate "Shift kasir belum dibuka" %}</span><span class="gt-callout__body">{% translate "Buka shift dengan modal awal di laci sebelum berjualan." %}</span></div>
+  <form method="post" action="{% url 'pos:shift' %}" class="app-pos__shift-form">{% csrf_token %}
+    <input type="hidden" name="action" value="open"><input type="hidden" name="next" value="{% url 'pos:register' %}">
+    <label><span class="app-label">{% translate "Modal awal (Rp)" %}</span><span class="app-money"><input name="opening_float" data-num="money" inputmode="decimal" autocomplete="off" value="{{ suggested_float|idnum:0 }}" class="app-field app-field--sm"></span></label>
+    <button class="gt-btn gt-btn--solid gt-btn--md">{% translate "Buka shift" %}</button>
+  </form>
+</div>
+{% endif %}
+<div x-data="register()" class="app-pos" @keydown.escape.window="cartOpen = false">
+  <section class="app-pos__catalog" aria-labelledby="h-products">
+    <div class="app-pos__toolbar">
+      <h2 class="gt-card__title" id="h-products">{% translate "Produk" %}</h2>
+      <label class="app-pos__search">{% icon "search" 18 %}<span class="sr-only">{% translate "Cari produk" %}</span><input type="search" x-model="query" placeholder="{% translate 'Cari produk…' %}" class="app-field app-field--sm"></label>
+      <span class="app-row__meta" x-show="updatedAt" x-text="gtT('{% jt "Stok diperbarui %(time)s" %}', { time: updatedAt })"></span>
+    </div>
+    <template x-if="products.length === 0">
+      <div class="gt-callout app-empty"><div><span class="gt-callout__title">{% translate "Belum ada produk berharga." %}</span><span class="gt-callout__body">{% translate "Tetapkan harga di menu Harga Produk." %}</span></div></div>
+    </template>
+    <div class="app-pos__grid">
+      <template x-for="p in filtered()" :key="p.id">
+        <button type="button" @click="add(p)" :disabled="remaining(p) <= 0" class="gt-card app-product" :class="inCart(p.id) && 'app-product--in'">
+          <span class="app-product__head">
+            <span class="app-product__name" x-text="p.name"></span>
+            <span class="app-product__add" aria-hidden="true" x-show="remaining(p) > 0">{% icon "plus" 16 %}</span>
+          </span>
+          <span class="gt-chip gt-chip--sm app-product__grade" :class="p.grade === 'HIGH' ? 'gt-chip--tint' : ''" x-text="p.grade_label"></span>
+          <span class="app-product__price"><span x-text="rp(p.price)"></span><small>/kg</small></span>
+          <span class="app-product__stock" :class="low(p) && 'app-product__stock--low'"><i class="gt-dot" :class="low(p) ? 'gt-dot--danger' : ''"></i><span x-text="remaining(p) > 0 ? gtT('{% jt "%(kg)s kg tersedia" %}', { kg: fmtKg(remaining(p)) }) : '{% jt "Habis" %}'"></span></span>
+          <span x-show="inCart(p.id)" class="app-product__qty" x-text="gtT('{% jt "%(kg)s kg di keranjang" %}', { kg: fmtKg(inCart(p.id)) })"></span>
+        </button>
+      </template>
+    </div>
+  </section>
+
+  <div class="app-pos__scrim" x-show="cartOpen" x-cloak @click="cartOpen = false"></div>
+  <aside class="gt-card app-pos__cart" :class="cartOpen && 'is-open'" aria-labelledby="h-cart">
+    <div class="gt-card__head"><h2 class="gt-card__title" id="h-cart">{% translate "Keranjang" %}{% if my_farms|length > 1 %} <span class="app-muted">({{ farm_profile.name }})</span>{% endif %}</h2>
+      <span class="app-pos__cart-tools">
+        <button type="button" class="gt-btn gt-btn--outline-danger gt-btn--sm" x-show="cart.length" @click="cart = []; save()">{% translate "Kosongkan" %}</button>
+        <button type="button" class="gt-iconbtn gt-iconbtn--sm gt-iconbtn--sunken app-pos__close" @click="cartOpen = false" aria-label="{% translate 'Tutup keranjang' %}">{% icon "x" 16 %}</button>
+      </span></div>
+    <form method="post" action="{% url 'pos:checkout' %}" @submit="submitting = true" data-confirm="" data-confirm-if="posWarn(form)" class="app-pos__form">
+      {% csrf_token %}
+      <template x-if="cart.length === 0"><p class="app-muted app-pos__empty">{% translate "Keranjang kosong. Ketuk produk untuk menambah." %}</p></template>
+      <ul class="app-pos__lines">
+        <template x-for="(line, i) in cart" :key="line.id">
+          <li class="app-line">
+            <input type="hidden" name="product_id" :value="line.id">
+            <div class="app-line__top">
+              <span class="app-line__name"><b x-text="product(line.id)?.name"></b><span class="app-row__meta app-block" x-text="(product(line.id)?.grade_label || '') + ' · ' + rp(product(line.id)?.price) + '/kg'"></span></span>
+              <span class="app-line__total" x-text="rp(subtotal(line))"></span>
+            </div>
+            <div class="app-line__qty">
+              <button type="button" class="gt-iconbtn gt-iconbtn--sm gt-iconbtn--sunken" @click="bump(line, -1)" :disabled="qty(line) <= stepOf(line)" aria-label="{% translate 'Kurangi' %}">{% icon "minus" 16 %}</button>
+              <input name="qty_kg" data-num="kg" inputmode="decimal" autocomplete="off" x-model="line.qty" @input="save()" aria-label="{% translate 'Jumlah kg' %}" class="app-field app-field--sm app-line__input" required>
+              <button type="button" class="gt-iconbtn gt-iconbtn--sm gt-iconbtn--sunken" @click="bump(line, 1)" :disabled="qty(line) + stepOf(line) > available(line)" aria-label="{% translate 'Tambah' %}">{% icon "plus" 16 %}</button>
+              <span class="app-row__meta app-line__unit">kg</span>
+              <button type="button" class="gt-iconbtn gt-iconbtn--sm app-line__remove" @click="remove(i)" aria-label="{% translate 'Hapus dari keranjang' %}">{% icon "trash" 16 %}</button>
+            </div>
+            <div class="app-chips">
+              <template x-for="c in chips(line)" :key="c">
+                <button type="button" @click="setQty(line, c)" class="gt-chip gt-chip--sm app-chipbtn" :class="qty(line) === c && 'is-on'" x-text="idNum.format(c, 'kg') + ' kg'"></button>
+              </template>
+            </div>
+            <p class="app-error" x-show="over(line)">{% translate "Melebihi stok tersedia (" %}<span x-text="fmtKg(product(line.id)?.available)"></span> {% translate "kg)" %}</p>
+          </li>
+        </template>
+      </ul>
+      <dl class="gt-kv app-pos__total"><div><dt>{% translate "Total" %} {% info_tip _("Perkiraan dari harga di layar. Total final dihitung server dengan harga resmi.") %}</dt><dd x-text="rp(total())"></dd></div></dl>
+      <fieldset class="app-pos__pay"><legend class="app-label">{% translate "Pembayaran" %}</legend>
+        <div class="app-pos__methods">{% for value, label in payment_methods %}
+          <label class="gt-radio app-pos__method"><input type="radio" name="payment_method" value="{{ value }}" x-model="method"><span class="gt-radio__title">{{ label }}</span></label>{% endfor %}
+        </div>
+      </fieldset>
+      <div x-show="method === 'CASH'" class="app-pos__cash">
+        <div class="app-labelrow"><label class="app-label" for="pos-cash">{% translate "Uang diterima" %}</label>{% info_tip _("Kosongkan bila pembeli membayar uang pas.") %}</div>
+        <span class="app-money"><input id="pos-cash" name="cash_received" x-model="cash" data-num="money" inputmode="decimal" autocomplete="off" class="app-field"></span>
+        <div class="app-chips">
+          <template x-for="c in cashChips()" :key="c"><button type="button" @click="cash = idNum.format(c, 'money')" class="gt-chip gt-chip--sm app-chipbtn" x-text="c === dueTotal() ? '{% jt "Uang pas" %}' : rp(c)"></button></template>
+        </div>
+        <div class="gt-metric app-pos__change" x-show="cash"><span class="gt-metric__label">{% translate "Kembalian" %}</span><span class="gt-metric__value" :class="change() < 0 && 'app-value--danger'" x-text="change() < 0 ? gtT('{% jt "Kurang %(amount)s" %}', { amount: rp(-change()) }) : rp(change())"></span></div>
+      </div>
+      <button class="gt-btn gt-btn--primary gt-btn--md gt-btn--block app-pos__paybtn"
+              :disabled="!hasShift || cart.length === 0 || submitting || cart.some(l => over(l) || !(qty(l) > 0)) || (method === 'CASH' && cash && change() < 0)"
+              x-text="cart.length ? gtT('{% jt "Bayar %(amount)s" %}', { amount: rp(total()) }) : '{% jt "Bayar" %}'">{% translate "Bayar" %}</button>
+      <p x-show="!hasShift" class="app-help app-pos__note">{% translate "Buka shift untuk mulai berjualan." %}</p>
+    </form>
+  </aside>
+
+  <div class="gt-bottombar app-pos__bar" x-show="!cartOpen">
+    <span class="app-pos__bartotal"><span class="app-row__meta" x-text="gtT('{% jt "%(n)s produk" %}', { n: cart.length })"></span><b x-text="rp(total())"></b></span>
+    <button type="button" class="gt-btn gt-btn--solid gt-btn--md" @click="cartOpen = true" :disabled="!cart.length">{% translate "Lihat keranjang" %}</button>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const CART_KEY = 'gotani-cart';
+  const STEP_KG = 0.5;  // − / + and the first tap (: one step for every product)
+  function register() {
+    return {
+      products: JSON.parse(document.getElementById('pos-products').textContent),
+      cart: [], query: '', submitting: false, updatedAt: '', cartOpen: false,
+      hasShift: {{ shift|yesno:"true,false" }}, method: '{{ payment_methods.0.0 }}', cash: '',
+      dueTotal() { return Math.round(this.total()); },
+      change() { return (idNum.parse(this.cash) || 0) - this.dueTotal(); },
+      // Exact amount plus the next round notes above the total.
+      cashChips() {
+        const t = this.dueTotal(); if (!t) return [];
+        const out = [t];
+        for (const n of [5000, 10000, 20000, 50000, 100000]) { const v = Math.ceil(t / n) * n; if (v > t && !out.includes(v)) out.push(v); }
+        return out.slice(0, 5);
+      },
+      init() {
+        try { this.cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]'); } catch (e) { this.cart = []; }
+        // The cart is stored with plain numbers so it survives a language switch; the input shows the
+        // number in the active language. Older carts stored display text such as "0,5".
+        this.cart = this.cart.filter(l => this.product(l.id))
+          .map(l => ({ id: l.id, qty: idNum.format(typeof l.qty === 'number' ? l.qty : Number(String(l.qty).replace(',', '.')), 'kg') }));
+        setInterval(() => this.refresh(), 15000);
+        // Unusually large lines (> 3x the 30-day average line, min 20 kg) get one confirmation.
+        window.posWarn = (form) => {
+          const big = this.cart.filter(l => { const p = this.product(l.id); return p && this.qty(l) > Number(p.warn_kg || 20); });
+          if (!big.length) return false;
+          form.dataset.confirmTitle = '{% jt "Jumlah tidak biasa" %}';
+          form.dataset.confirm = big.map(l => { const p = this.product(l.id);
+            return p.name + ' ' + p.grade_label + ': ' + idNum.format(this.qty(l), 'kg') + '{% jt " kg (biasanya di bawah " %}' + idNum.format(Number(p.warn_kg), 'kg') + ' kg).'; })
+            .join('\n') + '\nPeriksa koma desimal sebelum membayar.';
+          form.dataset.confirmAction = '{% jt "Tetap bayar" %}';
+          return true;
+        };
+      },
+      async refresh() {
+        try {
+          const res = await fetch('{% url "pos:stock" %}', { headers: { 'Accept': 'application/json' } });
+          if (!res.ok) return;
+          this.products = (await res.json()).products;
+          this.updatedAt = new Date().toLocaleTimeString(window.GT_LOCALE, { hour: "2-digit", minute: "2-digit" });
+        } catch (e) { /* offline: keep last known stock */ }
+      },
+      save() { try { localStorage.setItem(CART_KEY, JSON.stringify(this.cart.map(l => ({ id: l.id, qty: idNum.parse(l.qty) })))); } catch (e) {} },
+      product(id) { return this.products.find(p => p.id === id); },
+      // Sold-out products go to the end of the grid; the rest keep their order.
+      filtered() { const q = this.query.toLowerCase(); return this.products.filter(p => (p.name + ' ' + p.grade_label).toLowerCase().includes(q)).sort((a, b) => (this.remaining(a) <= 0) - (this.remaining(b) <= 0)); },
+      qty(line) { return idNum.parse(line.qty) || 0; },
+      r3(v) { return Math.round(v * 1000) / 1000; },
+      stepOf() { return STEP_KG; },
+      available(line) { const p = this.product(line.id); return p ? Number(p.available) : 0; },
+      setQty(line, v) { line.qty = idNum.format(this.r3(v), 'kg'); this.save(); },
+      bump(line, dir) {
+        const s = this.stepOf(line);
+        const next = this.r3(Math.min(Math.max(this.qty(line) + dir * s, s), this.available(line)));
+        this.setQty(line, next);
+      },
+      chips(line) {
+        const s = this.stepOf(line), avail = this.available(line);
+        return [1, 2, 4, 10].map(m => this.r3(m * s)).filter(c => c <= avail);
+      },
+      inCart(id) { const l = this.cart.find(l => l.id === id); return l ? this.qty(l) : 0; },
+      remaining(p) { return Number(p.available) - this.inCart(p.id); },
+      // Low stock on the tile: two steps or less left.
+      low(p) { return this.remaining(p) <= 2 * STEP_KG; },
+      add(p) {
+        const line = this.cart.find(l => l.id === p.id);
+        const step = this.r3(Math.min(STEP_KG, this.remaining(p)));
+        if (step <= 0) return;
+        if (line) this.setQty(line, this.qty(line) + step);
+        else { this.cart.push({ id: p.id, qty: idNum.format(step, 'kg') }); this.save(); }
+      },
+      remove(i) { this.cart.splice(i, 1); this.save(); },
+      over(line) { const p = this.product(line.id); return p && this.qty(line) > Number(p.available); },
+      subtotal(line) { const p = this.product(line.id); return p ? this.qty(line) * Number(p.price) : 0; },
+      total() { return this.cart.reduce((s, l) => s + this.subtotal(l), 0); },
+      rp(v) { return window.gtRupiah(v); },
+      fmtKg(v) { return Number(v || 0).toLocaleString(window.GT_LOCALE, { maximumFractionDigits: 3 }); },
+    };
+  }
+</script>
+{% endblock %}

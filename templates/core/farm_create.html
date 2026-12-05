@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Tambah kebun" %}{% endblock %}
+{% block content %}
+<div class="gt-pagehead">
+  <div class="app-pagehead__text">
+    <a href="{% url 'home' %}" class="app-back">{% icon "chevron-left" 16 %} {% translate "Kembali" %}</a>
+    <h1>{% translate "Tambah kebun" %}</h1>
+    <p class="app-muted">{% translate "Kebun baru punya data sendiri: lingkungan, varietas, saprodi, penjualan dan staf. Anda menjadi OWNER-nya." %}</p>
+  </div>
+</div>
+<div class="app-formpage">
+  <form method="post" class="gt-card">{% csrf_token %}
+    {% include "_form_fields.html" %}
+    <div class="gt-footer app-formpage__foot">
+      <a href="{% url 'home' %}" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Batal" %}</a>
+      <button class="gt-btn gt-btn--solid gt-btn--md">{% translate "Buat kebun" %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

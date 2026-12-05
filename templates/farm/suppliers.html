@@ -1,0 +1,36 @@
+{% extends "farm/_layout.html" %}
+{% load i18n %}
+{% load gotani ui %}
+{% block title %}{% translate "Pemasok" %}{% endblock %}
+{% block content %}
+<a href="{% url 'farm:inputs' %}" class="app-back">{% icon "chevron-left" 16 %} {% translate "Inventaris Saprodi" %}</a>
+{% include "components/page_header.html" with title=_("Pemasok") subtitle=_("Daftar toko dan vendor untuk pembelian saprodi dan biaya. Nama baru yang diketik di formulir otomatis masuk ke sini.") %}
+<div class="app-split">
+  <section class="app-side">
+    <div class="gt-card app-tablecard">
+      <table class="gt-table">
+        <thead><tr><th>{% translate "Nama" %}</th><th>{% translate "Telepon" %}</th><th class="num">{% translate "Pembelian" %}</th><th class="num">{% translate "Biaya" %}</th><th></th></tr></thead>
+        <tbody>
+        {% for s in suppliers %}
+          <tr{% if not s.is_active %} class="app-muted"{% endif %}>
+            <td><span class="app-strong">{{ s.name }}</span> {% if not s.is_active %}{% pill _("Nonaktif") tone="neutral" %}{% endif %}{% if s.notes %}<span class="app-sub">{{ s.notes|truncatechars:80 }}</span>{% endif %}</td>
+            <td>{{ s.phone|default:"-" }}</td>
+            <td class="num">{{ s.n_purchases }}</td>
+            <td class="num">{{ s.n_expenses }}</td>
+            <td class="num"><a class="gt-btn gt-btn--ghost gt-btn--sm" href="?edit={{ s.pk }}">{% translate "Ubah" %}</a>
+              <form method="post" action="{% url 'farm:supplier_toggle' s.pk %}" class="inline">{% csrf_token %}<button class="gt-btn gt-btn--ghost gt-btn--sm">{% if s.is_active %}{% translate "Nonaktifkan" %}{% else %}{% translate "Aktifkan" %}{% endif %}</button></form></td>
+          </tr>
+        {% empty %}<tr><td colspan="5" class="app-empty-cell app-muted">{% translate "Belum ada pemasok. Tambahkan di samping, atau ketik nama pemasok saat mencatat pembelian." %}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <aside class="gt-card app-split__sticky">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% if editing %}{% translate "Ubah pemasok" %}{% else %}{% translate "Pemasok baru" %}{% endif %}</h2>{% if editing %}<a class="app-link" href="{% url 'farm:suppliers' %}">{% translate "Batal" %}</a>{% endif %}</div>
+    <form method="post" class="app-stackform">{% csrf_token %}
+      {% include "_form_fields.html" with cols="grid-cols-1" %}
+      <button class="gt-btn gt-btn--solid gt-btn--md gt-btn--block">{% translate "Simpan" %}</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

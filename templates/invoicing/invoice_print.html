@@ -1,0 +1,92 @@
+{% extends "base_bare.html" %}
+{% load i18n %}
+{% load static ui gotani %}
+{% block title %}{{ invoice }}{% endblock %}
+{% block head %}<style>@page { size: A4; margin: 16mm; }</style>{% endblock %}
+{% block body %}
+{# Invoice print: A4 document on design-system tokens; styles in gotani.css under "Documents". #}
+<div class="no-print app-docbar">
+  <a href="{% url 'invoicing:invoice_detail' invoice.pk %}" class="app-back">{% icon "chevron-left" 16 %} {% translate "Kembali" %}</a>
+  <button type="button" onclick="window.print()" class="gt-btn gt-btn--primary gt-btn--md" title="{% translate 'Cetak atau simpan sebagai PDF' %}">{% translate "Cetak" %}</button>
+</div>
+{# The document itself prints in the customer's document language. #}
+{% language invoice.buyer.document_language|default:"id" %}<article class="app-doc">
+  <header class="app-doc__head">
+    <div class="app-doc__from">
+      {% if profile.logo %}<img src="{{ profile.logo.url }}" alt="" class="app-doc__logo">{% else %}<img src="{% static 'core/ds/logos/gotani-lockup.svg' %}" alt="{% translate 'GoTani' %}" class="app-doc__lockup">{% endif %}
+      <div>
+        <div class="app-doc__farm">{{ profile.name|default:"GoTani" }}</div>
+        {% if profile.address %}<div class="app-doc__muted app-doc__pre">{{ profile.address }}</div>{% endif %}
+        {% if profile.phone %}<div class="app-doc__muted">{% translate "Telp." %} {{ profile.phone }}</div>{% endif %}
+      </div>
+    </div>
+    <div class="app-doc__title">
+      <div class="app-doc__kind">{% translate "INVOICE" %}</div>
+      <div class="app-doc__number">{{ invoice }}</div>
+      {% if invoice.status == 'VOID' %}<div class="app-doc__stamp">{% translate "DIBATALKAN" %}</div>{% endif %}
+    </div>
+  </header>
+
+  <section class="app-doc__parties">
+    <div>
+      <div class="app-doc__label">{% translate "Ditagihkan kepada" %}</div>
+      <div class="app-doc__strong">{{ invoice.buyer.name }}</div>
+      {% if invoice.buyer.company %}<div>{{ invoice.buyer.company }}</div>{% endif %}
+      {% if invoice.bill_to_address %}<div class="app-doc__muted app-doc__pre">{{ invoice.bill_to_address }}</div>{% endif %}
+    </div>
+    {% if invoice.ships_elsewhere %}
+    <div>
+      <div class="app-doc__label">{% translate "Dikirim ke" %}</div>
+      <div class="app-doc__muted app-doc__pre">{{ invoice.ship_to_address }}</div>
+    </div>
+    {% endif %}
+    <dl class="gt-kv gt-kv--compact app-doc__dates">
+      <div><dt>{% translate "Tanggal" %}</dt><dd>{{ invoice.issue_date|date:"DATE_FORMAT"|default:"-" }}</dd></div>
+      <div><dt>{% translate "Jatuh tempo" %}</dt><dd>{{ invoice.due_date|date:"DATE_FORMAT"|default:"-" }}</dd></div>
+    </dl>
+  </section>
+
+  <table class="app-doc__table">
+    <thead><tr><th>{% translate "Produk" %}</th><th class="num">{% translate "Kg" %}</th><th class="num">{% translate "Harga/kg" %}</th><th class="num">{% translate "Jumlah" %}</th></tr></thead>
+    <tbody>
+    {% for ln in invoice.lines.all %}
+      <tr><td>{{ ln.product }}</td><td class="num">{{ ln.qty_kg|kg }}</td><td class="num">{{ ln.unit_price_idr|rupiah }}</td><td class="num">{{ ln.line_subtotal_idr|rupiah }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <dl class="gt-kv gt-kv--compact app-doc__totals">
+    <div><dt>{% translate "Subtotal" %}</dt><dd>{{ invoice.subtotal_idr|rupiah }}</dd></div>
+    {% if invoice.discount_idr %}<div><dt>{% translate "Diskon" %}</dt><dd>− {{ invoice.discount_idr|rupiah }}</dd></div>{% endif %}
+    {% if invoice.shipping_idr %}<div><dt>{% translate "Ongkos kirim" %}</dt><dd>{{ invoice.shipping_idr|rupiah }}</dd></div>{% endif %}
+    <div class="app-doc__total"><dt>{% translate "Total" %}</dt><dd>{{ invoice.total_idr|rupiah }}</dd></div>
+    {% if invoice.status == 'ISSUED' %}
+    <div><dt>{% translate "Dibayar" %}</dt><dd>{{ paid|rupiah }}</dd></div>
+    <div class="app-doc__due"><dt>{% translate "Sisa tagihan" %}</dt><dd>{{ outstanding|rupiah }}</dd></div>
+    {% endif %}
+  </dl>
+
+  {% with accounts=invoice.pay_to %}{% if accounts %}
+  <section class="app-doc__payto">
+    <div class="app-doc__label">{% translate "Pembayaran ke" %}</div>
+    <div class="app-doc__payto-list">{% for a in accounts %}
+      <div class="app-doc__payto-item">{% if a.qris_url %}<img src="{{ a.qris_url }}" alt="QRIS {{ a.label }}" class="app-doc__qris">{% endif %}
+        <div><div class="app-doc__strong">{{ a.provider }}{% if a.account_number %} · {{ a.account_number }}{% endif %}</div>{% if a.holder %}<div>{% translate "a.n." %} {{ a.holder }}</div>{% endif %}<div class="app-doc__muted">{{ a.label }}</div></div></div>
+    {% endfor %}</div>
+  </section>
+  {% endif %}{% endwith %}
+
+  {% if invoice.notes %}<p class="app-doc__notes app-doc__pre">{{ invoice.notes }}</p>{% endif %}
+
+  {% if invoice.needs_meterai %}
+  <div class="app-doc__sign">
+    <div class="app-doc__meterai">{% translate "Meterai Rp10.000" %}</div>
+    <div class="app-doc__signline">{{ profile.name|default:"GoTani" }}</div>
+  </div>
+  {% endif %}
+
+  <footer class="app-doc__foot">
+    {% if invoice.buyer.payment_terms_days %}{% translate "Termin pembayaran" %} {{ invoice.buyer.payment_terms_days }} {% translate "hari sejak tanggal invoice." %} {% endif %}{% translate "Terima kasih atas kerja samanya." %}
+  </footer>
+</article>{% endlanguage %}
+{% endblock %}

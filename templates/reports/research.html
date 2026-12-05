@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load ui gotani %}
+{% block title %}{% translate "Analitik riset" %}{% endblock %}
+{% block content %}
+{# A Riset farm's analytics: cost per element, yield and cost per kg per cycle, same-crop comparisons. #}
+<div class="gt-pagehead">
+  <div class="app-pagehead__text">
+    <h1>{% translate "Analitik riset" %} {% info_tip _("Kebun riset tidak menjual. Biaya dihitung dari biaya yang disetujui; hasil dari panen yang dicatat.") %}</h1>
+    <p class="app-muted">{{ form.start.value|default:"" }} – {{ form.end.value|default:"" }}</p>
+  </div>
+  <div class="gt-pagehead__actions app-presets">{% for p in presets %}<a href="?start={{ p.start }}&end={{ p.end }}" class="gt-btn gt-btn--sm {% if p.active %}gt-btn--solid{% else %}gt-btn--outline{% endif %}">{{ p.label }}</a>{% endfor %}</div>
+</div>
+
+<div class="gt-grid app-kpis">
+  {% include "components/kpi.html" with stat=True featured=True label=_("Biaya disetujui") value=r.total_cost|rupiah %}
+  {% with v=r.harvest_kg|kg|add:" kg" %}{% include "components/kpi.html" with stat=True label=_("Hasil panen") value=v %}{% endwith %}
+  {% include "components/kpi.html" with stat=True label=_("Siklus dipanen") value=r.cycles|length %}
+</div>
+
+{% for cmp in r.comparisons %}
+<section class="gt-card app-tablecard app-section">
+  <div class="gt-card__head"><h2 class="gt-card__title">{% blocktranslate with crop=cmp.crop %}Perbandingan {{ crop }}{% endblocktranslate %} {% info_tip _("Siklus tanaman yang sama di petak berbeda, dengan perlakuannya.") %}</h2></div>
+  <div class="app-table-wrap"><table class="gt-table">
+    <thead><tr><th>{% translate "Perlakuan" %}</th><th>{% translate "Varietas" %}</th><th>{% translate "Lingkungan" %}</th><th class="num">{% translate "Hasil (kg)" %}</th><th class="num">{% translate "kg/ha" %}</th><th class="num">{% translate "Biaya/kg" %}</th></tr></thead>
+    <tbody>{% for row in cmp.rows %}<tr><td class="app-strong">{{ row.treatment|default:"-" }}</td><td>{{ row.variety }}</td><td><a class="app-link--plain" href="{% url 'farm:cycle_detail' row.cycle.pk %}">{{ row.element }}</a></td><td class="num">{{ row.kg|kg }}</td><td class="num">{{ row.kg_ha|default:"-" }}</td><td class="num">{% if row.cost_per_kg %}{{ row.cost_per_kg|rupiah }}{% else %}-{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endfor %}
+
+<div class="app-split">
+  <section class="gt-card app-tablecard">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Hasil per siklus" %}</h2></div>
+    <div class="app-table-wrap"><table class="gt-table">
+      <thead><tr><th>{% translate "Siklus" %}</th><th>{% translate "Perlakuan" %}</th><th class="num">{% translate "Hasil (kg)" %}</th><th class="num">{% translate "kg/ha" %}</th><th class="num">{% translate "Biaya" %}</th><th class="num">{% translate "Biaya/kg" %}</th></tr></thead>
+      <tbody>{% for row in r.cycles %}<tr><td><a class="app-link--plain app-strong" href="{% url 'farm:cycle_detail' row.cycle.pk %}">{{ row.variety }}</a><span class="app-sub">{{ row.element }}</span></td><td>{{ row.treatment|default:"-" }}</td><td class="num">{{ row.kg|kg }}</td><td class="num">{{ row.kg_ha|default:"-" }}</td><td class="num">{{ row.cost|rupiah }}</td><td class="num">{% if row.cost_per_kg %}{{ row.cost_per_kg|rupiah }}{% else %}-{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="6" class="app-empty-cell app-muted">{% translate "Belum ada panen pada periode ini." %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <aside class="gt-card app-tablecard">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Biaya per lingkungan" %}</h2></div>
+    <ul class="gt-list">{% for row in r.cost_by_element %}<li class="gt-row"><span class="gt-row__body"><span class="gt-row__title">{{ row.element }}</span></span><span class="num app-strong">{{ row.cost|rupiah }}</span></li>
+    {% empty %}<li class="gt-row app-muted">{% translate "Belum ada biaya disetujui pada periode ini." %}</li>{% endfor %}</ul>
+  </aside>
+</div>
+{% endblock %}

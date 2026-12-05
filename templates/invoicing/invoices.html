@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load ui gotani %}
+{% block title %}{% translate "Invoice" %}{% endblock %}
+{% block content %}
+{# Invoice list: table page pattern — page head, stat cards, card with tabs + search + columns, gt-table, pager. #}
+<div class="gt-pagehead app-pagehead--sm">
+  <div class="app-pagehead__text">
+    {% subtitle _("Penjualan grosir ke pembeli tetap: draf, terbitkan (potong stok FIFO), catat pembayaran, pantau piutang.") as sub %}
+    <h1 class="app-pagehead__title">{% translate "Invoice" %} {% info_tip sub %}</h1>
+  </div>
+  <div class="gt-pagehead__actions"><a href="{% url 'invoicing:invoice_new' %}" class="gt-btn gt-btn--primary gt-btn--md">{% icon "plus" 16 %} {% translate "Invoice baru" %}</a></div>
+</div>
+
+<div class="gt-grid app-kpis">
+  {% include "components/kpi.html" with stat=True featured=True label=_("Piutang berjalan") value=stats.outstanding|rupiah %}
+  {% include "components/kpi.html" with stat=True label=_("Jatuh tempo") value=stats.overdue|rupiah tone="danger" %}
+  {% with n=stats.month_count %}{% blocktranslate asvar h %}{{ n }} invoice terbit{% endblocktranslate %}{% include "components/kpi.html" with stat=True label=_("Terbit bulan ini") value=stats.month_total|rupiah hint=h %}{% endwith %}
+  {% include "components/kpi.html" with stat=True label=_("Draf") value=stats.drafts %}
+</div>
+
+<section class="gt-card" x-data="columns('invoices', ['Pembeli', 'Terbit', 'Jatuh tempo', 'Total'])" aria-label="{% translate 'Daftar invoice' %}">
+  <div class="app-toolbar">
+    {% include "components/tabs.html" %}
+    <form method="get" class="app-toolbar__search"><input type="hidden" name="tab" value="{{ tab }}"><label class="app-search">{% icon "search" 18 %}<span class="sr-only">{% translate "Cari invoice" %}</span><input name="q" value="{{ q }}" placeholder="{% translate 'Cari nomor / pembeli…' %}" class="app-field app-field--sm"></label></form>
+    {% include "components/columns.html" %}
+  </div>
+  <div class="app-table-wrap">
+    <table class="gt-table app-stack">
+      <thead><tr>
+        <th>{% translate "Nomor" %}</th><th :class="hidden('Pembeli')">{% translate "Pembeli" %}</th><th :class="hidden('Terbit')">{% translate "Terbit" %}</th><th :class="hidden('Jatuh tempo')">{% translate "Jatuh tempo" %}</th>
+        <th class="num" :class="hidden('Total')">{% translate "Total" %}</th><th>{% translate "Status" %}</th></tr></thead>
+      <tbody>
+      {% for inv in page.object_list %}
+        <tr>
+          <td class="app-mono"><a class="app-link--plain" href="{% url 'invoicing:invoice_detail' inv.pk %}">{{ inv }}</a></td>
+          <td :class="hidden('Pembeli')"><a class="app-link--plain" href="{% url 'invoicing:buyer_detail' inv.buyer_id %}">{{ inv.buyer }}</a></td>
+          <td class="app-muted" :class="hidden('Terbit')">{{ inv.issue_date|date:"SHORT_DATE_FORMAT"|default:"-" }}</td>
+          <td class="app-muted" :class="hidden('Jatuh tempo')">{{ inv.due_date|date:"SHORT_DATE_FORMAT"|default:"-" }}</td>
+          <td class="num" :class="hidden('Total')"><b>{{ inv.total_idr|rupiah }}</b></td>
+          <td>{% if inv.status == 'ISSUED' and inv.pay_status != 'PAID' and roles.finance %}<a class="app-pilllink" href="{% url 'invoicing:buyer_payment_new' inv.buyer_id %}?invoice={{ inv.pk }}" title="{% translate 'Catat pembayaran' %}">{% pill inv.pay_label inv.pill_key %}</a>{% else %}{% pill inv.pay_label inv.pill_key %}{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="app-empty-cell"><div class="gt-callout app-empty"><div>
+          <span class="gt-callout__title">{% if q %}{% translate "Tidak ada invoice yang cocok dengan “" %}{{ q }}”.{% else %}{% translate "Belum ada invoice di tab ini." %}{% endif %}</span>
+          <span class="gt-callout__body">{% translate "Invoice dipakai untuk penjualan grosir: stok baru terpotong saat invoice diterbitkan, dan pembayaran bisa dicicil." %}</span>
+          <a href="{% url 'invoicing:invoice_new' %}" class="gt-btn gt-btn--outline gt-btn--sm app-empty__cta">{% icon "plus" 16 %} {% translate "Invoice" %}</a></div></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "components/pagination.html" %}
+</section>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base_bare.html" %}
+{% load i18n static ui %}
+{% block title %}{% translate "Pilih kebun" %}{% endblock %}
+{% block body %}
+{# Shown after login when the user belongs to several farms; the last farm is marked. #}
+<main class="app-farmpick">
+  <div class="app-farmpick__box">
+    <img src="{% static 'core/ds/logos/gotani-lockup.svg' %}" alt="GoTani" class="app-login__lockup">
+    <h1 class="app-login__title">{% translate "Pilih kebun" %}</h1>
+    <p class="app-login__sub">{% translate "Akun Anda terdaftar di beberapa kebun. Pilih kebun yang ingin dibuka; Anda bisa pindah kapan saja dari menu kebun di sidebar." %}</p>
+    {% if farms|length > 5 or q %}
+    <form method="get" class="app-searchrow"><input type="search" name="q" value="{{ q }}" class="app-field" placeholder="{% translate 'Cari nama atau kode kebun' %}" aria-label="{% translate 'Cari kebun' %}"><input type="hidden" name="next" value="{{ next }}"><button class="gt-btn gt-btn--outline gt-btn--md">{% translate "Cari" %}</button></form>
+    {% endif %}
+    <ul class="app-farmpick__list">
+      {% for f in farms %}
+      <li><form method="post" action="{% url 'core:farm_pick' %}">{% csrf_token %}<input type="hidden" name="farm" value="{{ f.pk }}"><input type="hidden" name="next" value="{{ next }}">
+        <button class="app-farmpick__item{% if f.pk == last_farm_id %} is-last{% endif %}">
+          {% if f.logo %}<img src="{{ f.logo.url }}" alt="" class="app-farmpick__logo">{% else %}<span class="app-farmpick__code">{{ f.code }}</span>{% endif %}
+          <span class="app-farmpick__text"><span class="app-farmpick__name">{{ f.name }}{% if f.is_research %} {% include "components/beta_pill.html" %}{% endif %}</span><span class="app-farmpick__meta">{{ f.get_kind_display }} · {{ f.my_role|lower|capfirst }}{% if f.pk == last_farm_id %} · {% translate "terakhir dibuka" %}{% endif %}</span></span>
+          {% icon "chevron-right" 18 "gt-ico" %}
+        </button></form></li>
+      {% empty %}<li class="app-muted">{% translate "Tidak ada kebun yang cocok." %}</li>{% endfor %}
+    </ul>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="app-link">{% translate "Keluar" %}</button></form>
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Variabel pengukuran" %}{% endblock %}
+{% block content %}
+{# The farm's library of measured traits; trials pick from it. #}
+<div class="gt-pagehead">
+  <div class="app-pagehead__text">
+    <a href="{% url 'farm:activities' %}?tab=pengukuran" class="app-back">{% icon "chevron-left" 16 %} {% translate "Pengukuran" %}</a>
+    <h1>{% translate "Variabel pengukuran" %} {% include "components/beta_pill.html" %}</h1>
+    <p class="app-muted">{% translate "Sifat tanaman yang diukur di percobaan: angka saja, dengan satuannya." %}</p>
+  </div>
+</div>
+<div class="app-split">
+  <section class="gt-card app-tablecard">
+    <table class="gt-table">
+      <thead><tr><th>{% translate "Variabel" %}</th><th>{% translate "Satuan" %}</th><th>{% translate "Jenis" %}</th></tr></thead>
+      <tbody>{% for v in variables %}<tr><td class="app-strong">{{ v.name }}</td><td>{{ v.unit|default:"-" }}</td><td>{{ v.get_kind_display }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  {% if roles.finance %}
+  <aside class="gt-card app-split__sticky">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Variabel baru" %}</h2></div>
+    <form method="post" class="app-stackform">{% csrf_token %}
+      {% include "_form_fields.html" with cols="grid-cols-1" %}
+      <button class="gt-btn gt-btn--solid gt-btn--md gt-btn--block">{% translate "Simpan" %}</button>
+    </form>
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

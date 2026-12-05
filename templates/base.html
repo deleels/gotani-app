@@ -1,0 +1,245 @@
+{% extends "base_bare.html" %}
+{% load i18n %}
+{% load static ui gotani %}
+{% block body %}
+{% if user.is_authenticated %}
+{# Framed design-system shell: grey sidebar + grey main panel inside a white frame. #}
+<div x-data="shell()" @keydown.window.ctrl.b.prevent="toggle()" @keydown.window.meta.b.prevent="toggle()" @keydown.escape.window="mobile=false" @gt-nav.window="mobile = $event.detail"
+     class="gt-app gt-app--framed app-frame" :class="mobile && 'app-frame--mobile'">
+  <div x-show="mobile" x-cloak class="app-scrim no-print md:hidden" @click="mobile=false"></div>
+
+  {# Sidebar: full width; on phones a slide-in sheet. #}
+  <aside class="gt-sidebar app-sidebar no-print" aria-label="{% translate 'Navigasi utama' %}">
+    {# The brand row is the farm switcher #}
+    <div class="relative app-farmswitch" x-data="{ open: false }" @click.outside="open=false" @keydown.escape="open=false">
+      <button type="button" class="gt-brand app-brand app-brand--switch" @click="open=!open" :aria-expanded="open" aria-haspopup="menu" aria-label="{% translate 'Ganti kebun' %}">
+        {% if farm_profile.logo %}<img src="{{ farm_profile.logo.url }}" alt="" class="app-brand__logo">
+        {% else %}<img src="{% static 'core/ds/logos/gotani-mark.svg' %}" alt="">{% endif %}
+        <span class="app-brand__text"><span class="app-brand__name">{{ farm_profile.name }}</span><span class="app-brand__role">{{ roles.label|rolename }}{% if farm_profile.is_research %} · {% translate "Riset" %}{% endif %}</span></span>
+        {% if my_farms|length > 1 or can_add_farm %}{% icon "chevron-down" 16 "gt-ico app-brand__caret" %}{% endif %}
+      </button>
+      {% if my_farms|length > 1 or can_add_farm %}
+      <div x-show="open" x-cloak class="app-menu app-farmswitch__menu" role="menu">
+        {% for f in my_farms %}
+        <form method="post" action="{% url 'core:farm_pick' %}">{% csrf_token %}<input type="hidden" name="farm" value="{{ f.pk }}">
+          <button class="gt-row app-menu__item{% if f.pk == farm_profile.pk %} is-current{% endif %}" role="menuitem"{% if f.pk == farm_profile.pk %} aria-current="true"{% endif %}>
+            <span class="gt-row__lead app-farmswitch__code">{{ f.code }}</span><span class="gt-row__title">{{ f.name }}{% if f.is_research %} {% include "components/beta_pill.html" %}{% endif %}</span>{% if f.pk == farm_profile.pk %}{% icon "check" 16 "gt-ico" %}{% endif %}</button></form>
+        {% endfor %}
+        {% if can_add_farm %}<a href="{% url 'core:farm_create' %}" class="gt-row app-menu__item" role="menuitem"><span class="gt-row__lead">{% icon "plus" 18 "gt-ico" %}</span><span class="gt-row__title">{% translate "Tambah kebun" %}</span></a>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% for group in nav_groups %}
+    <div>
+      <div class="gt-nav__label">{{ group.title }}</div>
+      <ul class="gt-nav">
+      {% for item in group.items %}
+        {% if item.children %}
+        <li x-data="{ open: {{ item.active|yesno:'true,false' }} }" @nav-open.window="if ($event.detail === '{{ item.label|escapejs }}') open = true">
+          <button type="button" class="gt-nav__item app-nav__parent{% if item.active %} app-nav__parent--active{% endif %}" @click="open = !open" :aria-expanded="open">
+            {% icon item.icon 20 %}<span>{{ item.label }}</span>
+            <span class="app-nav__chev" :class="open && 'app-nav__chev--open'">{% icon "chevron" 16 "gt-ico" %}</span>
+          </button>
+          <ul class="gt-nav app-nav__children" x-show="open" {% if not item.active %}x-cloak{% endif %}>
+            {% for c in item.children %}
+            <li><a href="{{ c.url }}" class="gt-nav__item app-nav__child"{% if c.active %} aria-current="page"{% endif %}>{{ c.label }}</a></li>
+            {% endfor %}
+          </ul>
+        </li>
+        {% else %}
+        <li><a href="{{ item.url }}" class="gt-nav__item"{% if item.active %} aria-current="page"{% endif %}>{% icon item.icon 20 %}{{ item.label }}{% if item.beta %} {% include "components/beta_pill.html" %}{% endif %}</a></li>
+        {% endif %}
+      {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+    {# "Pasang GoTani" shows only after the browser offers installation (beforeinstallprompt). #}
+    <div class="gt-sidebar__foot" x-data="installCard()" x-show="can" x-cloak>
+      <div class="gt-dark app-install">
+        <img src="{% static 'core/ds/logos/gotani-mark-white.svg' %}" width="28" height="28" alt="">
+        <span class="gt-dark__title">{% translate "Pasang GoTani" %}</span>
+        <span class="app-install__note">{% translate "Buka kasir dan laporan langsung dari layar utama." %}</span>
+        <button type="button" class="gt-btn gt-btn--solid gt-btn--md gt-btn--block" @click="install()">{% translate "Pasang" %}</button>
+      </div>
+    </div>
+  </aside>
+
+  {# Collapsed (Ctrl/⌘ + B): an 80px icon rail. #}
+  <nav class="gt-rail app-rail no-print" aria-label="{% translate 'Navigasi utama (ringkas)' %}">
+    <a href="{% url 'home' %}" aria-label="{{ farm_profile.name }}"><img class="gt-rail__logo" src="{% static 'core/ds/logos/gotani-app-icon.svg' %}" alt=""></a>
+    {% for group in nav_groups %}{% if not forloop.first %}<span class="app-rail__sep" role="separator" aria-label="{{ group.title }}" data-hint="{{ group.title }}"></span>{% endif %}{% for item in group.items %}
+      {% if item.children %}
+      <button type="button" class="gt-rail__item app-rail__btn{% if item.active %} gt-rail__item--active{% endif %}" data-hint="{{ item.label }}" aria-label="{{ item.label }}"
+              @click="setCollapsed(false).then(() => $dispatch('nav-open', '{{ item.label|escapejs }}'))">{% icon item.icon 22 "gt-ico" %}</button>
+      {% else %}
+      <a href="{{ item.url }}" class="gt-rail__item{% if item.active %} gt-rail__item--active{% endif %}" data-hint="{{ item.label }}" aria-label="{{ item.label }}"{% if item.active %} aria-current="page"{% endif %}>{% icon item.icon 22 "gt-ico" %}</a>
+      {% endif %}
+    {% endfor %}{% endfor %}
+  </nav>
+
+  <div class="gt-shell">
+    <header class="gt-topbar app-topbar no-print">
+      <button type="button" class="gt-iconbtn gt-iconbtn--md md:hidden" @click="mobile=true" aria-label="{% translate 'Buka menu' %}">{% icon "menu" 22 "gt-ico" %}</button>
+      <button type="button" class="gt-iconbtn gt-iconbtn--md app-topbar__toggle" @click="toggle()"
+              :aria-label="collapsed ? '{% jt "Lebarkan sidebar" %}' : '{% jt "Ciutkan sidebar" %}'"
+              :data-hint="collapsed ? '{% jt "Lebarkan sidebar (Ctrl/⌘ + B)" %}' : '{% jt "Ciutkan sidebar (Ctrl/⌘ + B)" %}'" data-hint-pos="bottom">{% icon "panel" 22 "gt-ico" %}</button>
+      {# With several farms the active one is named on every screen, phones included: the farm name only. #}
+      {% if my_farms|length > 1 %}
+      <div class="relative" x-data="{ open: false }" @click.outside="open=false" @keydown.escape="open=false">
+        <button type="button" class="app-farmchip" @click="open=!open" :aria-expanded="open" aria-haspopup="menu"
+                aria-label="{% blocktranslate with name=farm_profile.name %}Kebun aktif: {{ name }}. Ganti kebun{% endblocktranslate %}" title="{{ farm_profile.name }}">
+          <span class="app-farmchip__name">{{ farm_profile.name }}</span>{% icon "chevron-down" 14 "gt-ico" %}
+        </button>
+        <div x-show="open" x-cloak class="app-menu app-farmchip__menu" role="menu">
+        {% for f in my_farms %}
+        <form method="post" action="{% url 'core:farm_pick' %}">{% csrf_token %}<input type="hidden" name="farm" value="{{ f.pk }}">
+          <button class="gt-row app-menu__item{% if f.pk == farm_profile.pk %} is-current{% endif %}" role="menuitem"{% if f.pk == farm_profile.pk %} aria-current="true"{% endif %}>
+            <span class="gt-row__lead app-farmswitch__code">{{ f.code }}</span><span class="gt-row__title">{{ f.name }}{% if f.is_research %} {% include "components/beta_pill.html" %}{% endif %}</span>{% if f.pk == farm_profile.pk %}{% icon "check" 16 "gt-ico" %}{% endif %}</button></form>
+        {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      <span class="flex-1"></span>
+      {% include "components/lang_switch.html" with extra="app-langsw--bar" %}
+      {% include "components/bell.html" %}
+      <div class="relative" x-data="{ open: false }" @click.outside="open=false" @keydown.escape="open=false">
+        <button type="button" @click="open=!open" class="gt-user app-user" :aria-expanded="open" aria-haspopup="menu" aria-label="{% translate 'Menu akun' %}">
+          <span class="gt-avatar">{{ user.username|first|upper }}</span>
+          <span class="gt-user__text app-user__text">{{ user.get_full_name|default:user.username }}<span>{{ roles.label|rolename }}</span></span>
+        </button>
+        <div x-show="open" x-cloak class="app-menu" role="menu">
+          <a href="{% url 'core:profile' %}" class="gt-row app-menu__item" role="menuitem"><span class="gt-row__lead">{% icon "users" 18 "gt-ico" %}</span><span class="gt-row__title">{% translate "Profil" %}</span></a>
+          <a href="{% url 'core:password_change' %}" class="gt-row app-menu__item" role="menuitem"><span class="gt-row__lead">{% icon "key" 18 "gt-ico" %}</span><span class="gt-row__title">{% translate "Ganti Kata Sandi" %}</span></a>
+          <button type="button" class="gt-row app-menu__item" role="menuitem" @click="open=false; window.gtShortcuts && gtShortcuts()"><span class="gt-row__lead">{% icon "info" 18 "gt-ico" %}</span><span class="gt-row__title">{% translate "Pintasan keyboard" %}</span><kbd class="app-kbd">?</kbd></button>
+          {% if user.is_superuser or roles.owner %}<a href="{% url 'admin:index' %}" class="gt-row app-menu__item" role="menuitem"><span class="gt-row__lead">{% icon "settings" 18 "gt-ico" %}</span><span class="gt-row__title">{% translate "Admin" %}</span></a>{% endif %}
+          {% get_current_language as CUR_LANG %}
+          <form method="post" action="{% url 'core:set_language' %}" class="app-lang" role="group" aria-label="{% translate 'Bahasa' %}">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <span class="app-lang__label">{% icon "globe" 18 "gt-ico" %}{% translate "Bahasa" %}</span>
+            <span class="app-lang__seg">
+              <button name="language" value="en" class="app-lang__opt{% if CUR_LANG == 'en' %} is-on{% endif %}"{% if CUR_LANG == 'en' %} aria-pressed="true"{% endif %}>EN</button>
+              <button name="language" value="id" class="app-lang__opt{% if CUR_LANG == 'id' %} is-on{% endif %}"{% if CUR_LANG == 'id' %} aria-pressed="true"{% endif %}>ID</button>
+            </span>
+          </form>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="gt-row app-menu__item app-menu__item--danger" role="menuitem"><span class="gt-row__lead">{% icon "logout" 18 "gt-ico" %}</span><span class="gt-row__title">{% translate "Keluar" %}</span></button></form>
+        </div>
+      </div>
+    </header>
+{% endif %}
+    <main class="{% if user.is_authenticated %}gt-main app-main{% else %}mx-auto w-full max-w-7xl px-4 py-6{% endif %} print-full">
+      <div class="app-main__inner">
+        {% block subnav %}{% if section_tabs %}{% include "components/section_tabs.html" %}{% endif %}{% endblock %}
+        {% include "components/messages.html" %}
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+{% if user.is_authenticated %}
+  </div>
+</div>
+{# Keyboard shortcuts: "?" opens this list; keys.js runs them. "G" rows take their name from the sidebar link and show only when it is there. #}
+{% if not user.profile.must_change_password %}
+<dialog id="gt-keys" class="gt-dialog app-notice app-keys no-print" aria-labelledby="gt-keys-title">
+  <h2 id="gt-keys-title" class="gt-dialog__title">{% translate "Pintasan keyboard" %}</h2>
+  <dl class="app-keys__list">
+    <div><dt><kbd class="app-kbd">/</kbd></dt><dd>{% translate "Cari di halaman ini" %}</dd></div>
+    <div><dt><kbd class="app-kbd">N</kbd></dt><dd>{% translate "Tombol utama halaman (Laporan baru, Invoice baru, dan lainnya)" %}</dd></div>
+    <div><dt><kbd class="app-kbd">Ctrl</kbd> <kbd class="app-kbd">B</kbd></dt><dd>{% translate "Buka atau ciutkan sidebar" %}</dd></div>
+    <div data-go="h"><dt><kbd class="app-kbd">G</kbd> <kbd class="app-kbd">H</kbd></dt><dd></dd></div>
+    <div data-go="l"><dt><kbd class="app-kbd">G</kbd> <kbd class="app-kbd">L</kbd></dt><dd></dd></div>
+    <div data-go="k"><dt><kbd class="app-kbd">G</kbd> <kbd class="app-kbd">K</kbd></dt><dd></dd></div>
+    <div data-go="b"><dt><kbd class="app-kbd">G</kbd> <kbd class="app-kbd">B</kbd></dt><dd></dd></div>
+    <div data-go="c"><dt><kbd class="app-kbd">G</kbd> <kbd class="app-kbd">C</kbd></dt><dd></dd></div>
+    <div><dt><kbd class="app-kbd">?</kbd></dt><dd>{% translate "Tampilkan daftar ini" %}</dd></div>
+  </dl>
+  <form method="dialog" class="app-keys__foot"><button class="gt-btn gt-btn--outline gt-btn--md">{% translate "Tutup" %}</button></form>
+</dialog>
+<script src="{% static 'core/keys.js' %}" defer></script>
+{% endif %}
+<script>
+  function columns(key, cols) {
+    let off = [];
+    try { off = JSON.parse(localStorage.getItem("gotani-cols-" + key) || "[]"); } catch (e) {}
+    return {
+      cols, off,
+      hidden(c) { return this.off.includes(c) ? "hidden" : ""; },
+      toggle(c) {
+        this.off = this.off.includes(c) ? this.off.filter((x) => x !== c) : [...this.off, c];
+        try { localStorage.setItem("gotani-cols-" + key, JSON.stringify(this.off)); } catch (e) {}
+      },
+    };
+  }
+  function shell() {
+    return {
+      collapsed: document.documentElement.classList.contains("sb-rail"), mobile: false,
+      save() { try { localStorage.setItem("gotani-sidebar", this.collapsed ? "collapsed" : "open"); } catch (e) {} },
+      toggle() { if (window.innerWidth >= 768) this.setCollapsed(!this.collapsed); },
+      // The incoming panel starts at the outgoing panel's width and eases to its own, pushing the main panel.
+      setCollapsed(value) {
+        if (value === this.collapsed) return Promise.resolve();
+        const frame = this.$root;
+        const from = frame.querySelector(this.collapsed ? ".app-rail" : ".app-sidebar");
+        const startWidth = from.getBoundingClientRect().width;
+        this.collapsed = value;
+        document.documentElement.classList.toggle("sb-rail", value);
+        this.save();
+        const to = frame.querySelector(value ? ".app-rail" : ".app-sidebar");
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (calm || !to.animate || window.innerWidth < 768 || !startWidth) return Promise.resolve();
+        const endWidth = to.getBoundingClientRect().width;
+        if (!endWidth) return Promise.resolve();  // touch tablets: closed hides the sidebar outright, no rail
+        if (this.anim) this.anim.cancel();
+        to.classList.add("is-resizing");
+        // Fast start, long soft landing; collapsing is a touch quicker than opening.
+        const easing = "cubic-bezier(.32, .72, 0, 1)";
+        const anim = this.anim = to.animate([{ width: `${startWidth}px` }, { width: `${endWidth}px` }], { duration: value ? 260 : 320, easing });
+        for (const child of to.children) child.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+        const done = () => { to.classList.remove("is-resizing"); if (this.anim === anim) this.anim = null; };
+        return anim.finished.then(done, done);
+      },
+    };
+  }
+  // Styled hover/focus labels for [data-hint] (the browser's own title tooltip looks out of place).
+  (function () {
+    const tip = document.createElement("div");
+    tip.className = "app-tip"; tip.setAttribute("role", "tooltip"); tip.hidden = true;
+    document.body.appendChild(tip);
+    let current = null;
+    function show(el) {
+      current = el; tip.textContent = el.dataset.hint; tip.hidden = false;
+      const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect(), gap = 8;
+      let x, y;
+      if (el.dataset.hintPos === "bottom") { x = r.left + r.width / 2 - t.width / 2; y = r.bottom + gap; }
+      else { x = r.right + gap; y = r.top + r.height / 2 - t.height / 2; }
+      x = Math.max(8, Math.min(x, window.innerWidth - t.width - 8));
+      tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      tip.dataset.pos = el.dataset.hintPos || "right";
+    }
+    function hide() { current = null; tip.hidden = true; }
+    document.addEventListener("pointerover", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const el = e.target.closest("[data-hint]");
+      if (el && el !== current) show(el); else if (!el && current) hide();
+    });
+    document.addEventListener("focusin", (e) => { const el = e.target.closest("[data-hint]"); el && el.matches(":focus-visible") ? show(el) : hide(); });
+    for (const ev of ["focusout", "pointerdown", "scroll"]) document.addEventListener(ev, hide, true);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
+  })();
+  function installCard() {
+    return {
+      can: !!window.gtInstallPrompt,
+      init() {
+        window.addEventListener("gotani-installable", () => { this.can = true; });
+        window.addEventListener("gotani-installed", () => { this.can = false; });
+      },
+      async install() {
+        const p = window.gtInstallPrompt;
+        if (!p) return;
+        p.prompt();
+        try { await p.userChoice; } catch (e) {}
+        window.gtInstallPrompt = null; this.can = false;
+      },
+    };
+  }
+</script>
+{% endif %}
+{% endblock %}

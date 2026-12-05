@@ -1,0 +1,38 @@
+{% extends "base_bare.html" %}
+{% load i18n %}
+{% load static ui %}
+{% block title %}{% translate "Masuk" %}{% endblock %}
+{% block body %}
+<div class="app-login">
+  {# Logo only, over the Damascus-strata lines drawn by login-art.js (every device). #}
+  <section id="login-stage" class="app-login__panel">
+    <img src="{% static 'core/ds/logos/gotani-lockup-white.svg' %}" alt="{% translate 'GoTani' %}" class="app-login__lockup">
+  </section>
+  <section class="app-login__form">
+    {% include "components/lang_switch.html" with extra="app-langsw--login" %}
+    <div class="app-login__inner">
+      <h1 class="app-login__title">{% translate "Selamat datang kembali" %}</h1>
+      <p class="app-login__sub">{% translate "Masuk dengan akun yang diberikan pemilik kebun." %}</p>
+      {% if form.errors %}<div class="gt-callout gt-callout--danger app-login__error" role="alert"><span class="gt-callout__title">{% translate "Nama pengguna atau kata sandi salah." %}</span></div>{% endif %}
+      <form method="post" class="app-login__fields">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div>
+          <label class="app-label" for="id_username">{% translate "Nama pengguna" %}</label>
+          <input id="id_username" name="username" autofocus required autocomplete="username" autocapitalize="none" spellcheck="false" class="app-field" value="{{ form.username.value|default:'' }}">
+        </div>
+        <div>
+          <label class="app-label" for="id_password">{% translate "Kata sandi" %}</label>
+          <div class="app-field-wrap">
+            <input id="id_password" type="password" name="password" required autocomplete="current-password" class="app-field">
+            {% pw_toggle %}
+          </div>
+        </div>
+        <button class="gt-btn gt-btn--primary gt-btn--md gt-btn--block">{% translate "Masuk" %}</button>
+      </form>
+      <p class="app-login__sub app-login__foot">{% translate "Lupa kata sandi? Minta pemilik kebun mengatur ulang di halaman Staf." %}</p>
+    </div>
+  </section>
+</div>
+<script src="{% static 'core/login-art.js' %}" defer></script>
+{% endblock %}

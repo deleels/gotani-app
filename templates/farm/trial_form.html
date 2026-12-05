@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Buat percobaan" %}{% endblock %}
+{% block content %}
+{# Trial setup on a cycle: factors and levels, design, replicates, sample plants, variables. #}
+<div class="gt-pagehead">
+  <div class="app-pagehead__text">
+    <a href="{% url 'farm:cycle_detail' cycle.pk %}" class="app-back">{% icon "chevron-left" 16 %} {{ cycle.variety }} @ {{ cycle.element }}</a>
+    <h1>{% translate "Buat percobaan" %} {% include "components/beta_pill.html" %} {% info_tip _("Seperti di jurnal agronomi: faktor dan tarafnya, rancangan RAK atau RAL, ulangan, dan tanaman contoh per petak. Setiap kombinasi taraf menjadi satu perlakuan; setiap perlakuan punya satu petak per ulangan.") %}</h1>
+  </div>
+</div>
+<div class="app-formpage">
+  <form method="post" class="gt-card">{% csrf_token %}
+    {% include "_form_fields.html" %}
+    <p class="app-muted app-note">{% translate "Variabel yang belum ada?" %} <a class="app-link" href="{% url 'farm:trial_variables' %}">{% translate "Tambah di daftar variabel" %}</a></p>
+    <div class="gt-footer app-formpage__foot">
+      <a href="{% url 'farm:cycle_detail' cycle.pk %}" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Batal" %}</a>
+      <button class="gt-btn gt-btn--solid gt-btn--md">{% translate "Buat percobaan" %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

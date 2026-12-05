@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load ui gotani %}
+{% block title %}{% translate "Laporan Kerja" %}{% endblock %}
+{% block content %}
+<div x-data="{ sheet: {{ sheet_open|yesno:'true,false' }}, picker: {{ picker_open|yesno:'true,false' }} }">
+  <div class="gt-pagehead app-pagehead--sm">
+    <div class="app-pagehead__text">
+      {% subtitle _("Semua pekerjaan lapangan per jenis. Pemakaian saprodi otomatis memotong stok dan dibukukan ke biaya siklus.") worker=_("Catat pekerjaan lapangan hari ini: pemupukan, penyemprotan, irigasi, pengamatan, panen, dan susut.") as sub %}
+      <h1 class="app-pagehead__title">{% translate "Laporan Kerja" %} {% info_tip sub %}</h1>
+    </div>
+    <div class="gt-pagehead__actions relative" @click.outside="picker=false" @keydown.escape="picker=false">
+      {% if roles.finance %}<a href="{% url 'reports:trace_index' %}" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Telusuri" %}</a>{% endif %}
+      {% if report_tab in multi_tabs %}<a href="{% url 'farm:activities_multi' %}?tab={{ report_tab }}" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Beberapa siklus" %}</a>{% endif %}
+      <span class="relative">
+        <button type="button" @click="picker=!picker" :aria-expanded="picker" class="gt-btn gt-btn--primary gt-btn--md">{% icon "plus" 16 %} {% translate "Laporan baru" %} {% icon "chevron" 16 %}</button>
+        {% include "farm/_report_picker.html" %}
+      </span>
+    </div>
+  </div>
+
+  {# Weekly strip by report type (Ringkasan uses the same numbers) #}
+  {# The strip is the tab control (no second tab row): each tile opens its report type. #}
+  <nav class="app-weekstrip" aria-label="{% translate 'Jumlah laporan 7 hari terakhir' %}">
+    {% for key, label, t in report_tabs %}
+    <a href="?tab={{ key }}" class="app-weektile{% if report_tab == key %} is-on{% endif %}"{% if report_tab == key %} aria-current="page"{% endif %}>
+      <span class="app-weektile__label">{{ label }}</span>
+      <span class="app-weektile__value">{% for k, n in week_counts.items %}{% if k == key %}{{ n }}{% endif %}{% endfor %}<small>{% translate "7 hari" %}</small></span>
+    </a>
+    {% endfor %}
+  </nav>
+
+  <div class="gt-card">
+    <div class="app-toolbar">
+      <h2 class="gt-card__title app-toolbar__title">{% for key, label, t in report_tabs %}{% if key == report_tab %}{{ label }}{% endif %}{% endfor %}</h2>
+      {% if report_tab in search_tabs %}<form method="get" class="app-searchrow app-searchrow--sm" role="search"><input type="hidden" name="tab" value="{{ report_tab }}"><input type="search" name="q" value="{{ q }}" class="app-field" placeholder="{% translate "Cari laporan" %}" aria-label="{% translate "Cari lingkungan, siklus, saprodi, catatan" %}"><button class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Cari" %}</button></form>{% endif %}
+    </div>
+    <div class="app-table-wrap">
+      <table class="gt-table app-stack">
+      {% if report_tab == 'prapanen' %}
+        <thead><tr><th>{% translate "Waktu" %}</th><th>{% translate "Siklus" %}</th><th>{% translate "Kelengkapan" %}</th><th>{% translate "Butir terpenuhi" %}</th><th>{% translate "Oleh" %}</th></tr></thead>
+        <tbody>
+        {% for c in activities %}
+          <tr><td class="whitespace-nowrap">{{ c.recorded_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+            <td><a class="app-link--plain" href="{% url 'farm:cycle_detail' c.cycle_id %}">{{ c.cycle.variety }} @ {{ c.cycle.element }}</a></td>
+            <td>{% if c.completed_pct == 100 %}{% pill _("100%") tone="green" %}{% else %}{% pill c.completed_pct|pct:0 tone="yellow" %}{% endif %}</td>
+            <td class="app-muted">{% for i in c.checked_items.all %}{{ i }}{% if not forloop.last %}; {% endif %}{% empty %}-{% endfor %}{% if c.failed_items.all %}<p class="app-text-danger">{% translate "Tidak:" %} {% for i in c.failed_items.all %}{{ i }}{% if not forloop.last %}; {% endif %}{% endfor %}</p>{% endif %}{% if c.notes %}<p class="app-row__meta">{{ c.notes }}</p>{% endif %}</td>
+            <td>{{ c.recorded_by|person }}</td></tr>
+        {% empty %}{% include "farm/_empty_row.html" with cols=5 msg=_("Belum ada cek pra-panen. Lakukan sebelum memajukan siklus ke tahap Panen agar tidak muncul peringatan.") %}{% endfor %}
+        </tbody>
+      {% elif report_tab == 'panen' %}
+        <thead><tr><th>{% translate "Waktu" %}</th><th>{% translate "Siklus" %}</th><th class="num">{% translate "Grade A" %}</th><th class="num">{% translate "Grade B" %}</th><th class="num">{% translate "Susut panen" %}</th><th>{% translate "Karung" %}</th><th>{% translate "Oleh" %}</th></tr></thead>
+        <tbody>
+        {% for b in activities %}
+          <tr><td class="whitespace-nowrap">{{ b.harvested_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+            <td><a class="app-link--plain" href="{% url 'farm:cycle_detail' b.cycle_id %}">{{ b.cycle.variety }} @ {{ b.cycle.element }}</a></td>
+            <td class="num">{{ b.high_quality_kg|kg }} kg</td><td class="num">{{ b.low_quality_kg|kg }} kg</td>
+            <td class="num">{{ b.harvest_loss_kg|kg }} kg</td>
+            <td>{% if b.number_of_bags %}{{ b.number_of_bags }} × {{ b.weight_per_bag_kg|kg }} kg{% else %}-{% endif %}</td>
+            <td>{{ b.recorded_by|person }}</td></tr>
+        {% empty %}{% include "farm/_empty_row.html" with cols=7 msg=_("Belum ada panen. Panen hanya bisa dicatat saat siklus di tahap Panen; tiap grade menjadi lot stok.") %}{% endfor %}
+        </tbody>
+      {% elif report_tab == 'pengukuran' %}
+        <thead><tr><th>{% translate "Tanggal" %}</th><th>{% translate "Percobaan" %}</th><th>{% translate "Umur" %}</th><th>{% translate "Variabel" %}</th><th>{% translate "Oleh" %}</th><th></th></tr></thead>
+        <tbody>
+        {% for t in trials %}<tr class="app-row--cta"><td colspan="5"><span class="app-strong">{{ t.title }}</span> <span class="app-muted">· {{ t.cycle.element }}</span></td><td class="num"><a class="gt-btn gt-btn--solid gt-btn--sm" href="{% url 'farm:trial_detail' t.pk %}">{% translate "Catat pengukuran" %}</a></td></tr>{% endfor %}
+        {% for r in activities %}
+          <tr><td class="whitespace-nowrap">{{ r.observed_on|date:"SHORT_DATE_FORMAT" }}</td><td><a class="app-link--plain" href="{% url 'farm:trial_detail' r.trial_id %}">{{ r.trial.title }}</a></td>
+            <td>{{ r.hst }} HST · {{ r.mst }} MST</td><td class="app-muted">{% for v in r.variables.all %}{{ v.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td><td>{{ r.recorded_by|person }}</td>
+            <td class="num"><a class="gt-btn gt-btn--ghost gt-btn--sm" href="{% url 'farm:trial_entry' r.trial_id r.pk %}">{% translate "Catat" %}</a></td></tr>
+        {% empty %}{% if not trials %}{% include "farm/_empty_row.html" with cols=6 msg=_("Belum ada percobaan. Buat percobaan dari halaman siklus untuk membandingkan perlakuan.") %}{% endif %}{% endfor %}
+        </tbody>
+      {% elif report_tab == 'susut' %}
+        <thead><tr><th>{% translate "Waktu" %}</th><th>{% translate "Lot" %}</th><th class="num">{% translate "Kg" %}</th><th>{% translate "Alasan" %}</th><th>{% translate "Catatan" %}</th><th>{% translate "Oleh" %}</th></tr></thead>
+        <tbody>
+        {% for r in activities %}
+          <tr><td class="whitespace-nowrap">{{ r.recorded_at|date:"SHORT_DATETIME_FORMAT" }}</td><td>{% translate "Lot #" %}{{ r.lot_id }} · {{ r.lot.product }}</td>
+            <td class="num">{{ r.qty_kg|kg }}</td><td>{{ r.get_reason_display }}</td><td class="app-muted">{{ r.notes|default:"-" }}</td><td>{{ r.recorded_by|person }}</td></tr>
+        {% empty %}{% include "farm/_empty_row.html" with cols=6 msg=_("Belum ada susut tercatat. Catat produk busuk, rusak, atau menyusut dari lot tertentu.") %}{% endfor %}
+        </tbody>
+      {% else %}
+        <thead><tr>
+          <th>{% translate "Waktu" %}</th><th>{% translate "Siklus" %}</th><th>{% translate "Tahap" %}</th>
+          {% if report_tab == 'irigasi' %}<th class="num">{% translate "Volume" %}</th><th class="num">{% translate "Durasi" %}</th>
+          {% elif report_tab == 'scouting' %}<th>{% translate "Temuan" %}</th><th>{% translate "Foto" %}</th>
+          {% elif report_tab == 'lainnya' %}<th>{% translate "Pekerjaan" %}</th><th class="num">{% translate "Durasi" %}</th><th class="num">{% translate "Pekerja" %}</th>
+          {% else %}<th>{% translate "Saprodi" %}</th><th class="num">{% translate "Jumlah" %}</th>{% endif %}
+          <th>{% translate "Metode / catatan" %}</th><th>{% translate "Oleh" %}</th>{% if roles.finance %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+        {% for a in activities %}
+          <tr>
+            <td class="whitespace-nowrap">{{ a.logged_at|date:"SHORT_DATETIME_FORMAT" }}{% if a.is_backdated %}<span class="app-row__meta">{% translate "dicatat" %} {{ a.created_at|date:"SHORT_DATETIME_FORMAT" }}</span>{% endif %}</td>
+            <td><a class="app-link--plain" href="{% url 'farm:cycle_detail' a.cycle_id %}">{{ a.cycle.variety }} @ {{ a.cycle.element }}</a></td>
+            <td>{{ a.get_stage_at_activity_display }}</td>
+            {% if report_tab == 'irigasi' %}<td class="num">{% if a.quantity %}{{ a.quantity|kg }} {{ a.unit|unitlabel }}{% else %}-{% endif %}</td><td class="num">{{ a.duration_minutes|duration }}</td>
+            {% elif report_tab == 'lainnya' %}<td class="app-strong">{{ a.task_name }}{% if a.photo %} <a href="{{ a.photo.url }}" target="_blank" class="app-link">{% translate "foto" %}</a>{% endif %}</td><td class="num">{{ a.duration_minutes|duration }}</td><td class="num">{{ a.worker_count|default:"-" }}</td>
+            {% elif report_tab == 'scouting' %}<td>{% if a.finding %}{{ a.get_finding_display }}{% if a.severity %} {% if a.severity == 'SEVERE' %}{% pill a.get_severity_display tone="red" %}{% elif a.severity == 'MEDIUM' %}{% pill a.get_severity_display tone="yellow" %}{% else %}{% pill a.get_severity_display tone="gray" %}{% endif %}{% endif %}{% else %}-{% endif %}</td><td>{% if a.photo %}<a href="{{ a.photo.url }}" target="_blank"><img src="{{ a.photo.url }}" alt="{% translate 'Foto pengamatan' %}" class="app-thumb"></a>{% else %}-{% endif %}</td>
+            {% else %}<td>{% if a.input_item %}<a class="app-link--plain" href="{% url 'farm:input_detail' a.input_item_id %}">{{ a.input_item.name }}</a>{% else %}-{% endif %}</td><td class="num">{% if a.quantity %}{{ a.quantity|kg }} {{ a.unit|unitlabel }}{% else %}-{% endif %}</td>{% endif %}
+            <td class="app-muted">{{ a.application_method }}{% if a.application_method and a.notes %} · {% endif %}{{ a.notes|truncatechars:80 }}</td>
+            <td>{{ a.recorded_by|person }}</td>
+            {% if roles.finance %}<td class="num"><div class="relative inline-block text-left" x-data="{ open: false }" @click.outside="open=false" @keydown.escape="open=false" @scroll.window="open=false" @resize.window="open=false"><button type="button" x-ref="btn" @click="open=!open; $nextTick(() => gtPlaceMenu($refs.btn, $refs.menu))" class="gt-iconbtn gt-iconbtn--sm" aria-label="{% translate 'Tindakan lain' %}" aria-haspopup="menu" :aria-expanded="open">{% icon "dots" %}</button><div x-show="open" x-cloak x-ref="menu" class="app-menu app-menu--sm" role="menu"><a href="{% url 'farm:activity_edit' a.pk %}" class="app-menu__item" role="menuitem">{% translate "Ubah" %}</a><form method="post" action="{% url 'farm:activity_delete' a.pk %}" data-confirm-title="{% translate 'Hapus kegiatan?' %}" data-confirm="{% translate 'Stok saprodi yang dipakai dikembalikan dan biaya pemakaiannya dihapus (selama belum terserap panen).' %}" data-confirm-action="{% translate 'Hapus kegiatan' %}" data-confirm-danger>{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}?tab={{ report_tab }}"><button class="app-menu__item app-menu__item--danger" role="menuitem">{% translate "Hapus kegiatan" %}</button></form></div></div></td>{% endif %}
+          </tr>
+        {% empty %}{% include "farm/_empty_row.html" with cols=8 msg=_("Belum ada laporan jenis ini. Klik “Laporan baru” untuk mencatat pekerjaan lapangan.") %}{% endfor %}
+        </tbody>
+      {% endif %}
+      </table>
+    </div>
+    {% include "components/pagination.html" %}
+  </div>
+
+  {% if report_tab != 'prapanen' and report_tab != 'panen' and report_tab != 'susut' %}
+  {% blocktranslate asvar sheet_t %}Laporan {{ report_label }}{% endblocktranslate %}{% include "components/sheet.html" with title=sheet_t %}
+      <form method="post" enctype="multipart/form-data" action="?tab={{ report_tab }}" class="app-sheet__form">{% csrf_token %}
+        <input type="hidden" name="tab" value="{{ report_tab }}">
+        {% if report_tab == 'pestisida' %}{% include "geo/_spray_hint.html" %}{% endif %}
+        {% include "_form_fields.html" with cols="grid-cols-1" %}
+        {% if report_tab == 'pemupukan' or report_tab == 'pestisida' or report_tab == 'penanaman' %}<p class="app-row__meta">{% translate "Memilih saprodi memotong stok saprodi dengan satuannya sendiri." %}</p>{% endif %}
+        <div class="app-sheet__foot">
+          <button type="button" @click="sheet=false" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Batal" %}</button>
+          <button class="gt-btn gt-btn--solid gt-btn--md">{% translate "Simpan" %}</button>
+        </div>
+      </form>
+  {% include "components/sheet.html" with end=True %}
+  {% endif %}
+</div>
+{% endblock %}

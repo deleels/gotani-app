@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% load i18n static ui gotani %}
+{% block title %}{{ trial.title }}{% endblock %}
+{% block head %}{% if tab == "grafik" and series.labels %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{% static 'core/charts.js' %}"></script>
+<script src="{% static 'core/trialfig.js' %}"></script>{% endif %}{% endblock %}
+{% block content %}
+{# Ringkasan · Data · Grafik · Foto #}
+<div class="gt-pagehead">
+  <div class="app-pagehead__text">
+    <a href="{% url 'farm:cycle_detail' trial.cycle_id %}" class="app-back">{% icon "chevron-left" 16 %} {{ trial.cycle.variety }} @ {{ trial.cycle.element }}</a>
+    <h1>{{ trial.title }} {% include "components/beta_pill.html" %}</h1>
+    <p class="app-muted">{{ trial.get_design_display }} · {{ treatments|length }} {% translate "perlakuan" %} × {{ trial.replicates }} {% translate "ulangan" %} · {{ trial.samples_per_plot }} {% translate "tanaman contoh per petak" %}</p>
+  </div>
+  <div class="gt-pagehead__actions"><span class="app-muted app-csvnote" id="csv-note">{% translate "Format R, SAS dan SPSS: koma pemisah, titik desimal." %}</span><a href="{% url 'farm:trial_csv' trial.pk %}" class="gt-btn gt-btn--outline gt-btn--md" aria-describedby="csv-note">{% translate "Ekspor CSV" %}</a></div>
+</div>
+
+<nav class="gt-tabs app-section" aria-label="{% translate 'Bagian percobaan' %}">{% for key, label in tabs %}<a href="?tab={{ key }}" class="gt-tab app-tab{% if tab == key %} gt-tab--active{% endif %}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+
+{% if tab == "ringkasan" %}
+{% if o.last %}
+<section class="gt-card app-section" aria-labelledby="h-findings">
+  <div class="gt-card__head"><h2 class="gt-card__title" id="h-findings">{% translate "Hasil pengukuran terakhir" %}</h2><span class="gt-card__hint">{{ o.last.observed_on|date:"SHORT_DATE_FORMAT" }} · {{ o.last.mst }} MST{% if o.filled_pct is not None %} · {% blocktranslate with pct=o.filled_pct %}{{ pct }}% terisi{% endblocktranslate %}{% endif %}</span></div>
+  {% include "farm/_trial_findings.html" %}
+  <p class="app-muted app-note">{% translate "Uji F 5% pada sidik ragam; rincian rata-rata dan huruf DMRT ada di tab Data." %}</p>
+</section>
+{% endif %}
+<div class="app-split">
+  <section class="gt-card app-tablecard">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Petak" %} {% info_tip _("Tulis kode petak di patok lapangan agar cocok dengan aplikasi. U = ulangan.") %}</h2></div>
+    <div class="app-table-wrap"><table class="gt-table">
+      <thead><tr><th>{% translate "Perlakuan" %}</th><th>{% translate "Taraf" %}</th>{% for r in plots|dictsort:"replicate" %}{% ifchanged r.replicate %}<th>U{{ r.replicate }}</th>{% endifchanged %}{% endfor %}</tr></thead>
+      <tbody>{% for t in treatments %}<tr><td class="app-strong">{{ t.code }}</td><td>{{ t.label }}{% if t.level_a.variety %}<span class="app-sub">{{ t.level_a.variety }}</span>{% endif %}</td>
+        {% for p in plots %}{% if p.treatment_id == t.pk %}<td><span class="gt-chip gt-chip--sm">{{ p.code }}</span></td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <aside class="gt-card app-split__sticky">
+    <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Pengukuran baru" %}</h2></div>
+    <form method="post" class="app-stackform">{% csrf_token %}
+      {% if round_form.non_field_errors %}<div class="gt-callout gt-callout--danger">{% for e in round_form.non_field_errors %}<span class="gt-callout__title">{{ e }}</span>{% endfor %}</div>{% endif %}
+      <label><span class="app-label">{{ round_form.observed_on.label }}</span>{{ round_form.observed_on }}</label>
+      <fieldset><legend class="app-label">{{ round_form.variables.label }}</legend><div class="app-checklist">{% for cb in round_form.variables %}<label class="gt-check">{{ cb.tag }}<span class="gt-check__title">{{ cb.choice_label }}</span></label>{% endfor %}</div></fieldset>
+      <button class="gt-btn gt-btn--solid gt-btn--md gt-btn--block">{% translate "Mulai catat" %}</button>
+    </form>
+    {% if rounds %}<ul class="gt-list">{% for r in rounds %}<li class="gt-row"><span class="gt-row__body"><span class="gt-row__title">{{ r.observed_on|date:"SHORT_DATE_FORMAT" }} · {{ r.mst }} MST</span><span class="app-row__meta">{% for v in r.variables.all %}{{ v.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></span><a class="gt-btn gt-btn--ghost gt-btn--sm" href="{% url 'farm:trial_entry' trial.pk r.pk %}">{% translate "Catat" %}</a></li>{% endfor %}</ul>{% endif %}
+  </aside>
+</div>
+
+{% elif tab == "data" or tab == "grafik" %}
+<div class="app-toolbar app-section">{% for v in variables %}<a href="?tab={{ tab }}&var={{ v.pk }}" class="gt-btn gt-btn--sm {% if v == variable %}gt-btn--solid{% else %}gt-btn--outline{% endif %}">{{ v.name }}</a>{% endfor %}</div>
+{% if tab == "data" %}
+  {% for item in analyses %}{% with a=item.a r=item.round %}
+  <section class="gt-card app-tablecard app-section">
+    <div class="gt-card__head"><h2 class="gt-card__title">{{ variable.name }}{% if variable.unit %} ({{ variable.unit }}){% endif %} · {{ r.mst }} MST</h2><span class="gt-chip gt-chip--sm">{{ r.observed_on|date:"SHORT_DATE_FORMAT" }} · {{ r.hst }} HST</span></div>
+    <div class="app-table-wrap"><table class="gt-table">
+      <thead><tr><th>{% translate "Perlakuan" %}</th><th class="num">{% translate "Rata-rata" %}</th><th class="num">SD</th><th class="num">n</th>{% if a.treatment_letters %}<th>{% translate "DMRT 5%" %}</th>{% endif %}</tr></thead>
+      <tbody>{% for row in a.rows %}<tr><td><span class="app-strong">{{ row.treatment.code }}</span> <span class="app-muted">{{ row.treatment.label }}</span></td>
+        <td class="num">{% if row.mean is not None %}{{ row.mean|floatformat:2 }}{% else %}-{% endif %}</td><td class="num">{% if row.sd is not None %}{{ row.sd|floatformat:2 }}{% else %}-{% endif %}</td><td class="num">{{ row.n }}</td>{% if a.treatment_letters %}<td class="app-strong">{{ row.letter|default:"" }}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table></div>
+    {% if a.anova and not a.combined %}
+    <p class="app-note app-trialdata__lead">{% translate "Interaksi tidak signifikan, jadi huruf DMRT diberikan pada rata-rata tiap faktor utama." %}</p>
+    <div class="app-trialdata__main">{% for m in a.main %}
+      <div class="app-table-wrap"><table class="gt-table">
+        <caption class="app-trialdata__cap">{{ m.factor.name }}{% if not m.sig %} <span class="app-muted">· {% translate "tidak signifikan" %}</span>{% endif %}</caption>
+        <thead><tr><th>{% translate "Taraf" %}</th><th class="num">{% translate "Rata-rata" %}</th><th class="num">SD</th><th class="num">n</th>{% if m.sig %}<th>{% translate "DMRT 5%" %}</th>{% endif %}</tr></thead>
+        <tbody>{% for row in m.rows %}<tr><td>{{ row.level.label }}</td><td class="num">{{ row.mean|floatformat:2 }}</td><td class="num">{% if row.sd is not None %}{{ row.sd|floatformat:2 }}{% else %}-{% endif %}</td><td class="num">{{ row.n }}</td>{% if m.sig %}<td class="app-strong">{{ row.letter }}</td>{% endif %}</tr>{% endfor %}</tbody>
+      </table></div>{% endfor %}
+    </div>
+    {% endif %}
+    {% if a.anova %}
+    <div class="app-table-wrap"><table class="gt-table app-anova">
+      <thead><tr><th>{% translate "Sumber keragaman" %}</th><th class="num">{% translate "db" %}</th><th class="num">{% translate "JK" %}</th><th class="num">{% translate "KT" %}</th><th class="num">F</th><th class="num">p</th></tr></thead>
+      <tbody>{% for s in a.anova %}<tr><td>{{ s.source }}</td><td class="num">{{ s.df }}</td><td class="num">{{ s.ss|floatformat:3 }}</td><td class="num">{% if s.ms is not None %}{{ s.ms|floatformat:3 }}{% endif %}</td>
+        <td class="num">{% if s.f is not None %}{{ s.f|floatformat:2 }}{% if s.sig %}*{% else %} tn{% endif %}{% endif %}</td><td class="num">{% if s.p is not None %}{{ s.p|pvalue }}{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="app-muted app-note">{% translate "* berbeda signifikan pada taraf 5%; tn tidak signifikan. Huruf yang sama: tidak berbeda signifikan menurut DMRT 5%." %}{% if a.cv %} {% translate "KK" %} {{ a.cv|floatformat:1 }}%.{% endif %}</p>
+    {% else %}<p class="app-muted app-note">{{ a.note }}</p>{% endif %}
+  </section>
+  {% endwith %}{% empty %}
+  <div class="gt-card"><div class="gt-callout app-empty"><div><span class="gt-callout__title">{% translate "Belum ada pengukuran untuk variabel ini." %}</span><span class="gt-callout__body">{% translate "Rata-rata, sidik ragam, dan huruf DMRT tiap pengukuran muncul di sini setelah semua petak terisi." %}</span><a href="?tab=ringkasan" class="gt-btn gt-btn--outline gt-btn--sm app-empty__cta">{% translate "Buat pengukuran" %}</a></div></div></div>
+  {% endfor %}
+{% else %}
+  {% if series.labels %}
+  <section class="gt-card app-section app-trialfig" aria-labelledby="h-fig">
+    <div class="gt-card__head app-trialfig__head">
+      <h2 class="gt-card__title" id="h-fig">{{ series.axis }} {% info_tip _("Batang = rata-rata petak ± galat baku (SE). Huruf kecil yang sama di atas batang: tidak berbeda signifikan menurut DMRT 5%. Tanpa huruf: uji F tidak signifikan.") %}</h2>
+      <button type="button" class="gt-btn gt-btn--outline gt-btn--sm" id="fig-download">{% icon "download" 16 %} {% translate "Unduh gambar" %}</button>
+    </div>
+    <div class="app-trialfig__bar">
+      <div class="app-mstpick" id="fig-picker" role="group" aria-label="{% translate 'Pengukuran' %}"></div>
+      {% if series.factors|length == 2 %}<p class="app-trialfig__key" id="fig-key" hidden>
+        {% with fa=series.factors.0 fb=series.factors.1 %}<span><span class="app-muted">{{ fa.name }}:</span>{% for lv in fa.levels %} <i class="app-swatch" data-a="{{ forloop.counter0 }}" data-n="{{ fa.levels|length }}"></i>{{ lv }}{% endfor %}</span>
+        <span><span class="app-muted">{{ fb.name }}:</span>{% for lv in fb.levels %} <i class="app-swatch app-swatch--style" data-b="{{ forloop.counter0 }}"></i>{{ lv }}{% endfor %}</span>{% endwith %}
+      </p>{% endif %}
+    </div>
+    <p class="app-trialfig__note" id="fig-note" hidden></p>
+    <div class="app-trialfig__panels" id="fig-panels"></div>
+    <p class="app-muted app-note">{% translate "Garis galat: ± SE dari rata-rata petak." %} {% translate "Huruf yang sama: tidak berbeda signifikan menurut DMRT 5%." %} <a class="app-link" href="?tab=data&var={{ variable.pk }}">{% translate "Lihat tabel" %}</a></p>
+  </section>
+  {% if series.labels|length > 1 %}
+  <section class="gt-card app-section" aria-labelledby="h-trend">
+    <div class="gt-card__head app-trialfig__head">
+      <h2 class="gt-card__title" id="h-trend">{{ series.axis }} {% translate "per minggu" %} {% info_tip _("Tiap garis = rata-rata petak satu perlakuan. Warna = taraf faktor pertama, jenis garis dan bentuk titik = taraf faktor kedua. Klik nama perlakuan untuk menyembunyikan atau menampilkan garisnya.") %}</h2>
+      <button type="button" class="gt-btn gt-btn--outline gt-btn--sm" id="line-download">{% icon "download" 16 %} {% translate "Unduh gambar" %}</button>
+    </div>
+    <div class="gt-legend app-legend app-trial-legend" id="trial-legend" aria-label="{% translate 'Perlakuan' %}"></div>
+    <div class="app-trialchart app-trialchart--line"><canvas id="trial-chart" role="img" aria-label="{% translate 'Rata-rata perlakuan per minggu setelah tanam' %}"></canvas></div>
+  </section>
+  {% endif %}
+  {{ series|json_script:"trial-series" }}
+  {% else %}
+  <div class="gt-card"><div class="gt-callout app-empty"><div><span class="gt-callout__title">{% translate "Belum ada data untuk grafik." %}</span><span class="gt-callout__body">{% translate "Grafik menggambar rata-rata tiap perlakuan per minggu setelah tanam, dari pengukuran yang memuat variabel ini." %}</span><a href="?tab=ringkasan" class="gt-btn gt-btn--outline gt-btn--sm app-empty__cta">{% translate "Buat pengukuran" %}</a></div></div></div>
+  {% endif %}
+{% endif %}
+
+{% elif tab == "foto" %}
+  {% for pr in photo_rounds %}
+  <section class="gt-card app-section">
+    <div class="gt-card__head"><h2 class="gt-card__title">{{ pr.round.observed_on|date:"SHORT_DATE_FORMAT" }} · {{ pr.round.mst }} MST</h2></div>
+    <div class="app-photocmp">{% for t, photos in pr.by_t %}<figure class="app-photocmp__col"><figcaption><span class="app-strong">{{ t.code }}</span> {{ t.label }}</figcaption>
+      {% for ph in photos %}<a href="{{ ph.image.url }}" target="_blank"><img src="{{ ph.image.url }}" alt="{{ ph.plot.code }}" class="app-photocmp__img"><span class="app-sub">{{ ph.plot.code }}</span></a>{% empty %}<span class="app-muted">-</span>{% endfor %}</figure>{% endfor %}</div>
+  </section>
+  {% empty %}<div class="gt-card"><div class="gt-callout app-empty"><div><span class="gt-callout__title">{% translate "Belum ada foto." %}</span><span class="gt-callout__body">{% translate "Foto petak per pengukuran tampil berdampingan di sini. Tambahkan foto saat mencatat tanaman contoh pertama tiap petak." %}</span></div></div></div>{% endfor %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if tab == "grafik" and series.labels %}
+<script>
+(function () {
+  const panels = document.getElementById("fig-panels");
+  if (!window.gtTrialFig) {
+    panels.innerHTML = '<p class="gt-card__hint app-chart-empty">{% jt "Tidak dapat memuat grafik." %} <button type="button" class="app-link" onclick="location.reload()">{% jt "Coba lagi" %}</button></p>';
+    return;
+  }
+  const s = JSON.parse(document.getElementById("trial-series").textContent), F = window.gtTrialFig;
+  document.querySelectorAll(".app-swatch[data-a]").forEach((i) => { i.style.background = F.hue(+i.dataset.a, +i.dataset.n); i.style.borderColor = i.style.background; });
+  F.mount(s, { panels, picker: document.getElementById("fig-picker"), note: document.getElementById("fig-note"),
+               key: document.getElementById("fig-key"), download: document.getElementById("fig-download"),
+               lines: document.getElementById("trial-chart"), legend: document.getElementById("trial-legend"),
+               downloadLines: document.getElementById("line-download"), mstLabel: "{% jt 'Minggu setelah tanam (MST)' %}" });
+})();
+</script>
+{% endif %}
+{% endblock %}

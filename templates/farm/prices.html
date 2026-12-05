@@ -1,0 +1,52 @@
+{% extends "farm/_layout.html" %}
+{% load i18n %}
+{% load gotani ui %}
+{% block title %}{% translate "Harga Produk" %}{% endblock %}
+{% block content %}
+<div class="gt-pagehead app-pagehead--sm">
+  <div class="app-pagehead__text">
+    <h1 class="app-pagehead__title">{% translate "Harga Produk" %} {% info_tip _("Harga jual per kg. Harga katalog juga dipakai untuk membagi HPP antar grade.") %}</h1>
+  </div>
+</div>
+<div class="gt-card app-tablecard app-section">
+  <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Belum diberi harga" %} {% info_tip _("Produk baru dari panen dibuat tanpa harga dan disembunyikan dari kasir sampai harga ditetapkan.") %}</h2></div>
+  <table class="gt-table">
+    <thead><tr><th>{% translate "Produk" %}</th><th class="num">{% translate "Stok" %}</th><th>{% translate "Tetapkan harga / kg" %}</th></tr></thead>
+    <tbody>
+    {% for p in unpriced %}
+      <tr><td>{{ p }}</td><td class="num">{{ p.stock_kg|kg }} kg</td>
+        <td><form method="post" class="app-rowform" data-confirm="" data-confirm-if="priceWarn(form)" data-cogs="{{ p.open_cogs|default_if_none:'' }}">{% csrf_token %}<input type="hidden" name="product" value="{{ p.pk }}">
+          <span class="app-money"><input name="selling_price_idr" data-num="money" inputmode="decimal" autocomplete="off" required placeholder="{% translate 'mis. 25.000' %}" class="app-field app-field--sm app-num app-w-price" aria-label="{% translate 'Harga per kg' %}"></span>
+          <button class="gt-btn gt-btn--solid gt-btn--sm">{% translate "Simpan" %}</button></form></td></tr>
+    {% empty %}<tr><td colspan="3" class="app-empty-cell app-muted">{% translate "Semua produk sudah diberi harga." %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="gt-card app-tablecard app-section">
+  <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Sudah diberi harga" %}</h2></div>
+  <table class="gt-table">
+    <thead><tr><th>{% translate "Produk" %}</th><th class="num">{% translate "Stok" %}</th>
+      <th>{% translate "Harga / kg" %}</th>
+      <th><span class="app-labelrow">{% translate "Batas menipis (kg)" %} {% info_tip _("Notifikasi bila stok di bawah angka ini; kosongkan untuk mematikan.") %}</span></th>
+      <th></th></tr></thead>
+    <tbody>
+    {% for p in priced %}
+      {# One form per row; the inputs sit in their own columns and join it through form="…". #}
+      <tr><td>{{ p }}</td><td class="num">{{ p.stock_kg|kg }} kg</td>
+        <td><span class="app-money"><input form="price-{{ p.pk }}" name="selling_price_idr" data-num="money" inputmode="decimal" autocomplete="off" required value="{{ p.selling_price_idr|idnum:0 }}" class="app-field app-field--sm app-num app-w-price" aria-label="{% translate 'Harga per kg' %}"></span></td>
+        <td><span class="app-unit" data-unit="kg"><input form="price-{{ p.pk }}" name="min_alert_kg" data-num="kg" inputmode="decimal" autocomplete="off" value="{{ p.min_alert_kg|idnum:3 }}" placeholder="-" class="app-field app-field--sm app-num app-w-kg" aria-label="{% translate 'Batas stok menipis (kg)' %}"></span></td>
+        <td class="num"><form id="price-{{ p.pk }}" method="post" class="app-actions app-actions--equal" data-confirm="" data-confirm-if="priceWarn(form)" data-old-price="{{ p.selling_price_idr }}" data-cogs="{{ p.open_cogs|default_if_none:'' }}">{% csrf_token %}<input type="hidden" name="product" value="{{ p.pk }}">
+          <button class="gt-btn gt-btn--solid gt-btn--sm">{% translate "Simpan" %}</button>
+          {# Removing a price (rare, hides the product from Kasir) sits behind the ⋯ menu, not next to Simpan. #}
+          <span class="relative inline-block text-left" x-data="{ open: false }" @click.outside="open=false" @keydown.escape="open=false" @scroll.window="open=false" @resize.window="open=false">
+            {% blocktranslate asvar t_more with v1=p %}Tindakan lain untuk {{ v1 }}{% endblocktranslate %}<button type="button" x-ref="btn" @click="open=!open; $nextTick(() => gtPlaceMenu($refs.btn, $refs.menu))" class="gt-iconbtn gt-iconbtn--sm" aria-label="{{ t_more }}" aria-haspopup="menu" :aria-expanded="open">{% icon "dots" %}</button>
+            <span x-show="open" x-cloak x-ref="menu" class="app-menu app-menu--sm" role="menu">
+              {% blocktranslate asvar t_data_confirm_title_5 with v1=p %}Hapus harga {{ v1 }}?{% endblocktranslate %}<button name="clear" value="1" role="menuitem" class="app-menu__item app-menu__item--danger" formnovalidate data-confirm-title="{{ t_data_confirm_title_5 }}" data-confirm="{% translate 'Produk akan disembunyikan dari kasir sampai diberi harga lagi.' %}" data-confirm-action="{% translate 'Hapus harga' %}" data-confirm-danger>{% translate "Hapus harga" %}</button>
+            </span>
+          </span></form></td></tr>
+    {% empty %}<tr><td colspan="5" class="app-empty-cell app-muted">{% translate "Belum ada produk yang diberi harga." %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

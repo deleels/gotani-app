@@ -1,0 +1,74 @@
+{% extends "farm/_layout.html" %}
+{% load i18n %}
+{% load gotani ui %}
+{% block title %}{% translate "Lingkungan & Siklus" %}{% endblock %}
+{% block content %}
+<div class="gt-pagehead app-pagehead--sm">
+  <div class="app-pagehead__text"><h1 class="app-pagehead__title">{% translate "Lingkungan & Siklus" %} {% info_tip _("Greenhouse, lahan dan shadenet beserta siklus tanam aktifnya. Klik lingkungan atau varietas untuk detail dan linimasa.") %}</h1></div>
+  {% if roles.finance %}<div class="gt-pagehead__actions"><a href="{% url 'farm:element_create' %}" class="gt-btn gt-btn--primary gt-btn--md">{% icon "plus" 16 %} {% translate "Lingkungan baru" %}</a></div>{% endif %}
+</div>
+<div class="app-chips app-section-gap">
+  {% for item in low_stock %}<a href="{% url 'farm:inputs' %}" class="gt-chip app-chiplink"><i class="gt-dot gt-dot--warning"></i>{% translate "Stok menipis:" %} {{ item.name }} ({{ item.stock_qty|kg }} {{ item.unit|unitlabel }})</a>{% endfor %}
+  {% if roles.finance and pending_expenses %}<a href="{% url 'farm:expenses' %}" class="gt-chip app-chiplink"><i class="gt-dot gt-dot--warning"></i>{{ pending_expenses }} {% translate "biaya menunggu" %}</a>{% endif %}
+  {% if roles.finance and unpriced %}<a href="{% url 'farm:prices' %}" class="gt-chip app-chiplink"><i class="gt-dot gt-dot--danger"></i>{{ unpriced }} {% translate "produk tanpa harga" %}</a>{% endif %}
+</div>
+
+<div class="app-split">
+  <section class="app-side" aria-labelledby="h-elements">
+    <div class="app-sectionhead">
+      <h2 class="gt-card__title" id="h-elements">{% translate "Lingkungan tumbuh" %}</h2>
+      <span class="app-grow"></span>
+      {% if archived_count or show_archive %}<a href="{% if show_archive %}{% url 'farm:cycles' %}{% else %}?arsip=1{% endif %}" class="gt-btn gt-btn--ghost gt-btn--sm">{% if show_archive %}{% translate "Kembali ke yang aktif" %}{% else %}{% translate "Arsip" %} ({{ archived_count }}){% endif %}</a>{% endif %}
+    </div>
+    <div class="app-side">
+      {% for el in elements %}
+      <div class="gt-card app-element{% if not el.is_active %} app-element--off{% endif %}">
+        <div class="app-element__head">
+          <h2 class="gt-card__title"><a class="app-link--plain" href="{% url 'farm:element_detail' el.pk %}">{{ el.name }}</a></h2>
+          <span class="gt-chip gt-chip--sm">{{ el.get_element_type_display }} · {{ el.area_m2|kg }} m²</span>
+          {% if not el.is_active %}{% pill _("Diarsipkan") tone="gray" %}{% endif %}
+          {% if roles.finance and not el.active_cycle %}
+          <div class="app-rowactions ml-auto">
+            {% if el.deletable %}
+            <form method="post" action="{% url 'farm:element_delete' el.pk %}" data-confirm-title="{% translate 'Hapus lingkungan?' %}" data-confirm="{% translate 'Lingkungan ini belum punya riwayat, jadi bisa dihapus permanen.' %}" data-confirm-action="{% translate 'Hapus' %}" data-confirm-danger>{% csrf_token %}<button class="gt-btn gt-btn--ghost gt-btn--sm app-text-danger">{% translate "Hapus" %}</button></form>
+            {% elif el.is_active %}
+            <form method="post" action="{% url 'farm:element_toggle' el.pk %}" data-confirm-title="{% translate 'Arsipkan lingkungan?' %}" data-confirm="{% translate 'Lingkungan ini hilang dari daftar, pilihan dan peta. Laporan dan telusur lama tetap utuh, dan bisa dipulihkan dari Arsip.' %}" data-confirm-action="{% translate 'Arsipkan' %}">{% csrf_token %}<button class="gt-btn gt-btn--ghost gt-btn--sm">{% translate "Arsipkan" %}</button></form>
+            {% else %}
+            <form method="post" action="{% url 'farm:element_toggle' el.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'farm:cycles' %}?arsip=1"><button class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Pulihkan" %}</button></form>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+        {# The crop is a big pressable card; stage changes happen inside the cycle page. #}
+        {% if el.active_cycles %}<div class="app-crops">{% for c in el.active_cycles %}{% include "farm/_crop_card.html" %}{% endfor %}</div>
+        {% else %}<p class="app-row__meta">{% translate "Tidak ada siklus aktif." %}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="gt-card app-tablecard">
+      <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Siklus selesai" %}</h2></div>
+      <table class="gt-table">
+        <thead><tr><th>{% translate "Siklus" %}</th><th>{% translate "Ditutup" %}</th><th class="num">{% translate "Panen" %}</th>{% if roles.finance %}<th class="num">{% translate "Biaya tak terserap" %}</th><th></th>{% endif %}</tr></thead>
+        <tbody>
+        {% for c in closed_cycles %}
+          <tr><td><a class="app-link--plain" href="{% url 'farm:cycle_detail' c.pk %}">{{ c.variety }} @ {{ c.element }}</a></td><td>{{ c.closed_at|date:"SHORT_DATE_FORMAT"|default:"-" }}</td><td class="num">{{ c.n_harvests }}</td>
+          {% if roles.finance %}<td class="num">{{ c.unabsorbed|rupiah }}</td><td class="num"><a class="gt-btn gt-btn--outline gt-btn--sm" href="{% url 'reports:trace_cycle' c.pk %}">{% translate "Telusuri" %}</a></td>{% endif %}</tr>
+        {% empty %}<tr><td class="app-empty-cell app-muted" colspan="5">{% translate "Belum ada siklus selesai." %}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <aside class="app-split__sticky">
+    <div class="gt-card">
+      <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Mulai siklus" %}</h2></div>
+      <form method="post" class="app-stackform">{% csrf_token %}
+        {% include "_form_fields.html" with cols="grid-cols-1" %}
+        {% if roles.finance %}<a class="app-link" href="{% url 'farm:variety_create' %}?next={{ request.path|urlencode }}">{% translate "+ Varietas baru" %}</a>{% endif %}
+        <button class="gt-btn gt-btn--solid gt-btn--md gt-btn--block">{% translate "Mulai siklus" %}</button>
+      </form>
+    </div>
+  </aside>
+</div>
+{% endblock %}

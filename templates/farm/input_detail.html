@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load ui gotani %}
+{% block title %}{{ item.name }}{% endblock %}
+{% block content %}
+<div x-data="{ sheet: {{ sheet_open|yesno:'true,false' }} }">
+  <div class="gt-pagehead app-pagehead--sm">
+    <div class="app-pagehead__text">
+      <a href="{% url 'farm:inputs' %}" class="app-back">{% icon "chevron-left" 16 %} {% translate "Inventaris Saprodi" %}</a>
+      <h1 class="app-pagehead__title">{{ item.name }} {% if item.is_low_stock %}{% pill _("Stok menipis") tone="orange" %}{% endif %}</h1>
+      <p>{{ item.get_item_type_display }} {% translate "· satuan" %} {{ item.unit|unitlabel }}{% if item.phi_days is not None %} · {% blocktranslate with d=item.phi_days %}masa henti {{ d }} hari{% endblocktranslate %}{% endif %}</p>
+      {% if roles.finance and item.item_type == "PESTICIDE" %}
+      <form method="post" action="{% url 'farm:input_phi' item.pk %}" class="app-rowform app-phiform">{% csrf_token %}
+        <label class="app-label" for="phi">{% translate "Masa henti (hari)" %} {% info_tip _("Dari label pestisida. Panen sebelum masa henti selesai memunculkan peringatan di tinjauan panen.") %}</label>
+        <input id="phi" name="phi_days" type="number" min="0" max="365" value="{{ item.phi_days|default_if_none:'' }}" class="app-field app-field--sm app-num">
+        <button class="gt-btn gt-btn--outline gt-btn--sm">{% translate "Simpan" %}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% if roles.finance %}<div class="gt-pagehead__actions"><button type="button" @click="sheet=true" class="gt-btn gt-btn--primary gt-btn--md">{% icon "plus" 16 %} {% translate "Tambah stok" %}</button></div>{% endif %}
+  </div>
+
+  <div class="gt-grid app-kpis">
+    {% with v=item.stock_qty|kg|add:" "|add:item.unit_label h=item.min_alert_qty|kg|add:" "|add:item.unit_label %}{% include "components/kpi.html" with stat=True featured=True compact=True label=_("Stok saat ini") value=v hint=_("Batas peringatan ")|add:h %}{% endwith %}
+    {% with v=used_total|kg|add:" "|add:item.unit_label %}{% include "components/kpi.html" with stat=True compact=True label=_("Total terpakai") value=v %}{% endwith %}
+    {% if roles.finance %}{% include "components/kpi.html" with stat=True label=_("Biaya rata-rata") value=item.avg_cost_per_unit_idr|rupiah tip=_("Biaya rata-rata per satuan.") %}{% endif %}
+  </div>
+
+  <div class="app-split">
+    <section class="gt-card app-tablecard">
+      <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Riwayat mutasi" %}</h2></div>
+      <div class="app-table-wrap">
+      <table class="gt-table">
+        <thead><tr><th>{% translate "Waktu" %}</th><th>{% translate "Jenis" %}</th><th>{% translate "Dipakai di" %}</th><th class="num">{% translate "Jumlah" %}</th><th class="num">{% translate "Saldo" %}</th></tr></thead>
+        <tbody>
+        {% for r in page.object_list %}
+          <tr><td class="whitespace-nowrap">{{ r.timestamp|date:"SHORT_DATETIME_FORMAT" }}</td><td>{{ r.get_movement_type_display }}</td>
+            <td>{% if r.activity %}<a class="app-link--plain" href="{% url 'farm:cycle_detail' r.activity.cycle_id %}">{{ r.activity.cycle.variety }} @ {{ r.activity.cycle.element }}</a> <span class="app-row__meta">{{ r.activity.get_activity_type_display }}</span>{% else %}<span class="app-muted">{{ r.reference|default:"-" }}</span>{% endif %}</td>
+            <td class="num {% if r.qty < 0 %}app-value--danger{% else %}app-value--positive{% endif %}">{{ r.qty|kg }}</td><td class="num">{{ r.balance|kg }}</td></tr>
+        {% empty %}{% include "farm/_empty_row.html" with cols=5 msg=_("Belum ada mutasi. Pembelian menambah stok; pemakaian di Laporan Kerja menguranginya.") %}{% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% include "components/pagination.html" %}
+    </section>
+    <aside class="app-side">
+      <section class="gt-card">
+        <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Pemakaian per siklus" %}</h2></div>
+        <ul class="gt-list gt-list--divided">
+        {% for cycle, qty in by_cycle %}<li class="gt-row"><span class="gt-row__body"><a class="gt-row__title app-link--plain" href="{% url 'farm:cycle_detail' cycle.pk %}">{{ cycle.variety }}</a><span class="app-row__meta">{{ cycle.element }}</span></span><span class="gt-row__value">{{ qty|kg }} {{ item.unit|unitlabel }}</span></li>
+        {% empty %}<li class="app-muted">{% translate "Belum dipakai." %}</li>{% endfor %}
+        </ul>
+      </section>
+      {% if roles.finance and purchases %}
+      <section class="gt-card">
+        <div class="gt-card__head"><h2 class="gt-card__title">{% translate "Pembelian" %}</h2></div>
+        <ul class="gt-list gt-list--divided">
+        {% for p in purchases %}<li class="gt-row"><span class="gt-row__body"><span class="gt-row__title">{{ p.qty|kg }} {{ item.unit|unitlabel }}</span><span class="app-row__meta">@ {{ p.cost_per_unit_idr|rupiah }} · {{ p.supplier|default:"-" }}</span></span><span class="gt-row__trail app-row__meta">{{ p.purchased_at|date:"SHORT_DATE_FORMAT" }}</span></li>{% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+
+  {% if roles.finance %}
+  {% blocktranslate asvar sheet_t with name=item.name %}Tambah stok {{ name }}{% endblocktranslate %}{% include "components/sheet.html" with title=sheet_t %}
+      {{ input_costs|json_script:"input-costs" }}
+      <form method="post" enctype="multipart/form-data" class="app-sheet__form" data-confirm="" data-confirm-if="purchaseWarn(form)">{% csrf_token %}
+        {% include "_form_fields.html" with cols="grid-cols-1" %}
+        <p class="app-row__meta">{% translate "Pembelian adalah aset persediaan: biaya rata-rata diperbarui, laba rugi tidak berubah." %}</p>
+        <div class="app-sheet__foot"><button type="button" @click="sheet=false" class="gt-btn gt-btn--outline gt-btn--md">{% translate "Batal" %}</button>
+          <button class="gt-btn gt-btn--solid gt-btn--md">{% translate "Simpan" %}</button></div>
+      </form>
+  {% include "components/sheet.html" with end=True %}
+  {% endif %}
+</div>
+{% endblock %}
