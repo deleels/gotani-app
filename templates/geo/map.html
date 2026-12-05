@@ -119,7 +119,7 @@
             <table class="gt-table">
               <thead><tr><th>{% translate "Lingkungan" %}</th><th class="num">{% translate "Kc" %}</th><th class="num">{% translate "Butuh" %}</th><th class="num">{% translate "Kurang" %}</th><th class="num">{% translate "Liter" %}</th></tr></thead>
               <tbody>
-                <template x-for="r in (water ? water.rows : [])" :key="r.element">
+                <template x-for="r in (water ? water.rows : [])" :key="r.cycle">
                   <tr>
                     <td><b x-text="r.element"></b> <span class="app-muted" x-text="r.variety"></span><span x-show="r.covered" class="app-muted"> {% translate "· beratap" %}</span></td>
                     <td class="num" x-text="r.kc ? fmtNum(r.kc, 2) : '-'"></td>

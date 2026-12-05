@@ -10,7 +10,7 @@
     <div class="app-menu__scroll">
       <template x-if="error"><p class="app-menu__empty">{% translate "Tidak dapat memuat notifikasi ·" %} <button type="button" class="underline" @click="load()">{% translate "Coba lagi" %}</button></p></template>
       <template x-if="!error && !items.length"><p class="app-menu__empty">{% translate "Semua beres, tidak ada yang perlu ditindaklanjuti." %}</p></template>
-      <template x-for="n in items" :key="n.kind + n.title">
+      <template x-for="(n, i) in items" :key="i">
         <a :href="n.url" class="gt-row app-menu__item">
           <span class="gt-row__lead app-menu__dot"><span class="gt-dot" x-show="n.unread"></span></span>
           <span class="gt-row__body">

@@ -552,6 +552,24 @@ class WeatherFeatureTests(TestCase):
         CropCycle.objects.filter(element=gh).update(variety=nokc)
         self.assertIsNone({r["element"]: r for r in services.water_needs(weather)["rows"]}["GH"]["litres"])
 
+    def test_water_rows_keyed_by_cycle_when_crops_share_an_element(self):
+        # Alpine draws no rows at all when two x-for keys repeat; a shared lingkungan gives one row per crop.
+        from datetime import date
+        from pathlib import Path
+
+        from django.conf import settings
+
+        from farm.models import CropCycle, Variety
+
+        gh = FarmElement.objects.create(name="GH", element_type="GREENHOUSE", area_m2=100)
+        v = Variety.objects.create(name="Selada", crop="Selada", kc=D("1.00"))
+        CropCycle.objects.create(element=gh, variety=v, planting_start_date=date(2026, 9, 1), area_m2=40)
+        CropCycle.objects.create(element=gh, variety=v, planting_start_date=date(2026, 9, 15))
+        rows = services.water_needs({"days": [{"et0_mm": 4.0, "rain_mm": 0}]})["rows"]
+        self.assertEqual(len({r["cycle"] for r in rows}), 2)
+        page = (Path(settings.BASE_DIR) / "templates/geo/map.html").read_text(encoding="utf-8")
+        self.assertIn('water.rows : [])" :key="r.cycle"', page)
+
     def test_alerts(self):
         w = services._parse_weather(make_weather(rain_tomorrow=60, gust_tomorrow=45, past_rain=0))
         kinds = [a["kind"] for a in services.weather_alerts(w, has_open_field_cycle=True)]
